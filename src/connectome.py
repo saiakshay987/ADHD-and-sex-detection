@@ -14,6 +14,7 @@ E5  NetworkSummary ('cluster' KMeans or 'atlas' mapping) .... FITTED
 E6  graph_metrics (thresholded graphs, bctpy / networkx) .... STATELESS, parallel, cached
 E7  eigen_spectrum (top 50 eigenvalues) ..................... STATELESS
 E8  partial_corr_edges (shrink + invert) .................... STATELESS
+    ensure_pd, zero_edge_count .............................. STATELESS (data-quality repair / flag)
 E9  subject_zscore / SubjectZScorer ......................... STATELESS
 E10 mean_edge_center (per child) ............................ STATELESS
     MeanEdgeRegressor (per edge, across children) ........... FITTED
@@ -203,29 +204,63 @@ class NodeStats(_Stateless):
 # E4: tangent space
 # ======================================================================================
 def shrink(mats: np.ndarray, alpha: float) -> np.ndarray:
-    """(1 - alpha) * C + alpha * I, applied to each matrix (makes them positive-definite)."""
+    """(1 - alpha) * C + alpha * I, applied to each matrix (makes valid correlation matrices PD)."""
     n = mats.shape[-1]
     return (1.0 - alpha) * mats + alpha * np.eye(n)
+
+
+PD_FLOOR = 1e-3
+
+
+def ensure_pd(mats: np.ndarray, floor: float = PD_FLOOR) -> np.ndarray:
+    """STATELESS per child. Repair matrices whose smallest eigenvalue is below ``floor``.
+
+    A few children (4 in train, 4 in test) have blocks of edges stored as exactly 0, probably
+    missing signal. In test these matrices are not valid correlation matrices (eigenvalues down to
+    about -36), so shrinkage alone cannot make them positive-definite. For those matrices only:
+    eigenvalues are clipped to ``floor`` and the result is rescaled to unit diagonal (a simple
+    nearest-correlation projection). Matrices already above the floor are returned unchanged.
+    """
+    single = mats.ndim == 2
+    M = mats[None] if single else mats.copy()
+    lam_min = np.linalg.eigvalsh(M)[:, 0]
+    for i in np.where(lam_min < floor)[0]:
+        w, V = np.linalg.eigh(M[i])
+        A = (V * np.clip(w, floor, None)) @ V.T
+        d = np.sqrt(np.diag(A))
+        M[i] = A / np.outer(d, d)
+    return M[0] if single else M
+
+
+def zero_edge_count(edges) -> pd.Series:
+    """Number of edges stored as exactly 0 per child (data-quality flag; 0 for almost everyone)."""
+    vals, *_ = _layout(edges)
+    index = edges.index if isinstance(edges, pd.DataFrame) else None
+    return pd.Series((vals == 0).sum(1), index=index, name="n_zero_edges")
 
 
 class TangentSpaceTransformer(BaseEstimator, TransformerMixin):
     """E4 (FITTED). Riemannian tangent-space projection of the connectivity matrices.
 
     Each child's matrix C (diagonal 1) is shrunk toward identity, (1-a)C + aI with a = shrinkage,
-    so it is positive-definite. ``fit`` learns the reference point (Riemannian mean for
+    so it is positive-definite (matrices that are still not PD, e.g. test children with blocks of
+    zero edges, are repaired by ensure_pd). ``fit`` learns the reference point (Riemannian mean for
     metric='riemann') from the TRAINING rows only via pyriemann's TangentSpace; ``transform``
     projects any child onto that tangent plane and returns the upper-triangle (incl. diagonal)
     vector, R(R+1)/2 features.
     """
 
-    def __init__(self, shrinkage: float = 0.1, metric: str = "riemann", edge_columns=None):
+    def __init__(self, shrinkage: float = 0.1, metric: str = "riemann", pd_floor: float = PD_FLOOR,
+                 edge_columns=None):
         self.shrinkage = shrinkage
         self.metric = metric
+        self.pd_floor = pd_floor
         self.edge_columns = edge_columns
 
     def _mats(self, X):
         vals, rows, cols, _ = _layout(X, self.edge_columns)
-        return shrink(edges_to_matrix(vals, rows, cols, diag=1.0), self.shrinkage)
+        C = shrink(edges_to_matrix(vals, rows, cols, diag=1.0), self.shrinkage)
+        return ensure_pd(C, self.pd_floor)  # only changes the few invalid (non-PD) matrices
 
     def fit(self, X, y=None):
         from pyriemann.tangentspace import TangentSpace
@@ -465,7 +500,8 @@ def min_eigenvalues(edges, batch_size: int = 128) -> np.ndarray:
 def partial_corr_edges(edges, shrinkage: float = 0.1, batch_size: int = 128) -> pd.DataFrame:
     """E8 (STATELESS). Approximate partial correlations from each child's correlation matrix.
 
-    C_s = (1-a)C + aI (as in E4), P = inv(C_s), partial_ij = -P_ij / sqrt(P_ii P_jj).
+    C_s = (1-a)C + aI (as in E4; invalid non-PD matrices repaired by ensure_pd),
+    P = inv(C_s), partial_ij = -P_ij / sqrt(P_ii P_jj).
     This only approximates the true partial correlation: the time series are not available, so
     the precision matrix comes from a shrunk correlation matrix, not from a regularised
     covariance estimate on the original data. Output keeps the input edge names and order.
@@ -473,7 +509,7 @@ def partial_corr_edges(edges, shrinkage: float = 0.1, batch_size: int = 128) -> 
     vals, rows, cols, names = _layout(edges)
     out = np.empty_like(vals, dtype=np.float64)
     for s, M in iter_matrix_batches(edges, batch_size, diag=1.0):
-        P = np.linalg.inv(shrink(M, shrinkage))
+        P = np.linalg.inv(ensure_pd(shrink(M, shrinkage)))
         d = np.sqrt(np.diagonal(P, axis1=1, axis2=2))
         pc = -P / (d[:, :, None] * d[:, None, :])
         out[s:s + len(M)] = matrix_to_edges(pc, rows, cols)

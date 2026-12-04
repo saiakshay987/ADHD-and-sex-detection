@@ -128,3 +128,16 @@ def test_threshold_and_efficiency_against_bct():
     n_kept = (np.triu(W, 1) > 0).sum()
     assert n_kept <= round(0.2 * 30 * 29 / 2)
     assert np.isclose(global_efficiency_wei(W), bct.efficiency_wei(W))
+
+
+def test_ensure_pd_repairs_only_invalid_matrices():
+    from src.connectome import ensure_pd
+    C = _random_corr(2, R=20, T=80)
+    bad = C[1].copy()
+    bad[:10, 10:] = bad[10:, :10] = 0.0          # block of zero edges ...
+    bad[0, 1:] = bad[1:, 0] = 0.95               # ... plus an inconsistent row -> not PD
+    assert np.linalg.eigvalsh(bad)[0] < 0
+    out = ensure_pd(np.stack([C[0], bad]))
+    assert np.array_equal(out[0], C[0])                     # valid matrix untouched
+    assert np.linalg.eigvalsh(out[1])[0] > 0                # repaired matrix is PD
+    assert np.allclose(np.diag(out[1]), 1.0) and np.allclose(out[1], out[1].T)
