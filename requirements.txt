@@ -1,4 +1,5 @@
 # Library names only. Versions get pinned before submission.
+# Note: neuroHarmonize declares numpy<2 but works with numpy 2 (only harmonizationLearn is used).
 numpy
 pandas
 scipy
@@ -11,11 +12,17 @@ optuna
 pyriemann
 neuroHarmonize
 bctpy
+boruta
 networkx
+statsmodels
+joblib
+pyarrow
 shap
 matplotlib
 seaborn
 openpyxl
 jupyter
 nbformat
+nbconvert
+ipykernel
 pytest
