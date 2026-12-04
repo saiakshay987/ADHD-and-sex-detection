@@ -1,0 +1,1739 @@
+{
+ "seconds_loading": 56.9,
+ "new_vs_old": {
+  "rows": {
+   "new": 1213,
+   "old": 1213,
+   "test": 304
+  },
+  "same_id_set": true,
+  "same_metadata_columns": true,
+  "same_edge_columns_new_old_test": true,
+  "labels_identical": true,
+  "metadata_values_differ_when_both_present": 0,
+  "old_zero_where_new_nan": 744,
+  "new_nan_total": 1115,
+  "old_nan_total": 371,
+  "test_nan_total": 459,
+  "edge_corr_old_new": {
+   "min": -0.0094951018391827,
+   "median": 0.39866761974730625,
+   "max": 0.5211433718292945
+  },
+  "edge_best_match_rate": 0.9967023907666942,
+  "edge_max_offdiag_cross_corr": 0.2779041297145415,
+  "ks_child_edge_sd_NEW_vs_TEST": 0.06462337831388033,
+  "ks_child_mean_edge_NEW_vs_TEST": 0.23448550787521152,
+  "ks_child_edge_sd_OLD_vs_TEST": 1.0,
+  "ks_child_mean_edge_OLD_vs_TEST": 0.9703947368421053
+ },
+ "edge_summary": {
+  "edge_mean": {
+   "NEW": 0.0227,
+   "OLD": 0.0045,
+   "TEST": 0.0371
+  },
+  "edge_sd": {
+   "NEW": 0.2513,
+   "OLD": 0.0457,
+   "TEST": 0.257
+  },
+  "edge_min": {
+   "NEW": -0.8754,
+   "OLD": -0.3768,
+   "TEST": -0.9063
+  },
+  "edge_max": {
+   "NEW": 0.959,
+   "OLD": 0.7391,
+   "TEST": 0.9835
+  },
+  "mean_abs_edge": {
+   "NEW": 0.1997,
+   "OLD": 0.0348,
+   "TEST": 0.2052
+  },
+  "per_child_mean_edge_sd": {
+   "NEW": 0.0264,
+   "OLD": 0.0002,
+   "TEST": 0.0412
+  },
+  "per_child_edge_sd_median": {
+   "NEW": 0.2468,
+   "OLD": 0.044,
+   "TEST": 0.2487
+  },
+  "frac_edges_gt_0.5": {
+   "NEW": 0.0431,
+   "OLD": 0.0,
+   "TEST": 0.0489
+  }
+ },
+ "n": {
+  "train": 1213,
+  "train_dev": 970,
+  "holdout": 243,
+  "test": 304
+ },
+ "class_balance": {
+  "full train": {
+   "male-control": 216,
+   "female-control": 166,
+   "male-ADHD": 581,
+   "female-ADHD": 250,
+   "ADHD_Outcome=1": 831,
+   "Sex_F=1": 416,
+   "n": 1213
+  },
+  "train-dev": {
+   "male-control": 173,
+   "female-control": 133,
+   "male-ADHD": 464,
+   "female-ADHD": 200,
+   "ADHD_Outcome=1": 664,
+   "Sex_F=1": 333,
+   "n": 970
+  },
+  "held-out": {
+   "male-control": 43,
+   "female-control": 33,
+   "male-ADHD": 117,
+   "female-ADHD": 50,
+   "ADHD_Outcome=1": 167,
+   "Sex_F=1": 83,
+   "n": 243
+  }
+ },
+ "fold_sizes": {
+  "0": 194,
+  "1": 194,
+  "2": 194,
+  "3": 194,
+  "4": 194
+ },
+ "alignment": {
+  "duplicate_ids_train": 0,
+  "duplicate_ids_test": 0,
+  "ids_in_both_train_and_test": 0,
+  "duplicate_metadata_rows_train_dev": 0,
+  "duplicate_edge_rows_train": 0,
+  "id_lengths": [
+   12
+  ],
+  "constant_edge_columns_train_dev": 0,
+  "drop_constant": [],
+  "drop_id_like": []
+ },
+ "missing_pct": {
+  "MRI_Age_at_Scan": {
+   "train_dev_%": 28.97,
+   "test_%": 0.0
+  },
+  "Barratt_P2_Occ": {
+   "train_dev_%": 18.87,
+   "test_%": 13.82
+  },
+  "Barratt_P2_Edu": {
+   "train_dev_%": 16.6,
+   "test_%": 11.84
+  },
+  "Race": {
+   "train_dev_%": 4.74,
+   "test_%": 1.97
+  },
+  "Ethnicity": {
+   "train_dev_%": 4.02,
+   "test_%": 0.99
+  },
+  "Barratt_P1_Occ": {
+   "train_dev_%": 2.78,
+   "test_%": 0.33
+  },
+  "ColorVision_CV_Score": {
+   "train_dev_%": 1.65,
+   "test_%": 2.96
+  },
+  "Barratt_P1_Edu": {
+   "train_dev_%": 1.44,
+   "test_%": 0.33
+  },
+  "EHQ_EHQ_Total": {
+   "train_dev_%": 0.93,
+   "test_%": 0.33
+  },
+  "SDQ_Emotional_Problems": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "APQ_CP": {
+   "train_dev_%": 0.93,
+   "test_%": 4.93
+  },
+  "APQ_INV": {
+   "train_dev_%": 0.93,
+   "test_%": 4.93
+  },
+  "APQ_ID": {
+   "train_dev_%": 0.93,
+   "test_%": 4.93
+  },
+  "APQ_PM": {
+   "train_dev_%": 0.93,
+   "test_%": 4.93
+  },
+  "APQ_PP": {
+   "train_dev_%": 0.93,
+   "test_%": 4.93
+  },
+  "SDQ_Conduct_Problems": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "APQ_OPD": {
+   "train_dev_%": 0.93,
+   "test_%": 4.93
+  },
+  "SDQ_Difficulties_Total": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "SDQ_Hyperactivity": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "SDQ_Prosocial": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "SDQ_Peer_Problems": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "SDQ_Internalizing": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "SDQ_Externalizing": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "SDQ_Generating_Impact": {
+   "train_dev_%": 0.93,
+   "test_%": 9.87
+  },
+  "MRI_Scan_Location": {
+   "train_dev_%": 0.21,
+   "test_%": 0.0
+  }
+ },
+ "missing_vs_label": [
+  {
+   "column": "MRI_Age_at_Scan",
+   "target": "ADHD",
+   "n_missing": 281,
+   "pct_label1_if_missing": 70.463,
+   "pct_label1_if_present": 67.634,
+   "chi2": 0.614,
+   "p": 0.433
+  },
+  {
+   "column": "MRI_Age_at_Scan",
+   "target": "Sex_F",
+   "n_missing": 281,
+   "pct_label1_if_missing": 34.52,
+   "pct_label1_if_present": 34.253,
+   "chi2": 0.0,
+   "p": 0.996
+  },
+  {
+   "column": "Barratt_P2_Occ",
+   "target": "ADHD",
+   "n_missing": 183,
+   "pct_label1_if_missing": 72.678,
+   "pct_label1_if_present": 67.471,
+   "chi2": 1.63,
+   "p": 0.202
+  },
+  {
+   "column": "Barratt_P2_Occ",
+   "target": "Sex_F",
+   "n_missing": 183,
+   "pct_label1_if_missing": 34.973,
+   "pct_label1_if_present": 34.18,
+   "chi2": 0.014,
+   "p": 0.907
+  },
+  {
+   "column": "Barratt_P2_Edu",
+   "target": "ADHD",
+   "n_missing": 161,
+   "pct_label1_if_missing": 70.807,
+   "pct_label1_if_present": 67.985,
+   "chi2": 0.373,
+   "p": 0.541
+  },
+  {
+   "column": "Barratt_P2_Edu",
+   "target": "Sex_F",
+   "n_missing": 161,
+   "pct_label1_if_missing": 36.025,
+   "pct_label1_if_present": 33.993,
+   "chi2": 0.164,
+   "p": 0.685
+  },
+  {
+   "column": "Race",
+   "target": "ADHD",
+   "n_missing": 46,
+   "pct_label1_if_missing": 45.652,
+   "pct_label1_if_present": 69.589,
+   "chi2": 10.544,
+   "p": 0.001
+  },
+  {
+   "column": "Race",
+   "target": "Sex_F",
+   "n_missing": 46,
+   "pct_label1_if_missing": 41.304,
+   "pct_label1_if_present": 33.983,
+   "chi2": 0.742,
+   "p": 0.389
+  },
+  {
+   "column": "Ethnicity",
+   "target": "ADHD",
+   "n_missing": 39,
+   "pct_label1_if_missing": 41.026,
+   "pct_label1_if_present": 69.603,
+   "chi2": 12.863,
+   "p": 0.0
+  },
+  {
+   "column": "Ethnicity",
+   "target": "Sex_F",
+   "n_missing": 39,
+   "pct_label1_if_missing": 35.897,
+   "pct_label1_if_present": 34.264,
+   "chi2": 0.001,
+   "p": 0.969
+  },
+  {
+   "column": "Barratt_P1_Occ",
+   "target": "ADHD",
+   "n_missing": 27,
+   "pct_label1_if_missing": 59.259,
+   "pct_label1_if_present": 68.717,
+   "chi2": 0.693,
+   "p": 0.405
+  },
+  {
+   "column": "Barratt_P1_Occ",
+   "target": "Sex_F",
+   "n_missing": 27,
+   "pct_label1_if_missing": 25.926,
+   "pct_label1_if_present": 34.571,
+   "chi2": 0.529,
+   "p": 0.467
+  },
+  {
+   "column": "ColorVision_CV_Score",
+   "target": "ADHD",
+   "n_missing": 16,
+   "pct_label1_if_missing": 62.5,
+   "pct_label1_if_present": 68.553,
+   "chi2": 0.06,
+   "p": 0.806
+  },
+  {
+   "column": "ColorVision_CV_Score",
+   "target": "Sex_F",
+   "n_missing": 16,
+   "pct_label1_if_missing": 37.5,
+   "pct_label1_if_present": 34.277,
+   "chi2": 0.0,
+   "p": 0.997
+  },
+  {
+   "column": "Barratt_P1_Edu",
+   "target": "ADHD",
+   "n_missing": 14,
+   "pct_label1_if_missing": 57.143,
+   "pct_label1_if_present": 68.619,
+   "chi2": 0.394,
+   "p": 0.53
+  },
+  {
+   "column": "Barratt_P1_Edu",
+   "target": "Sex_F",
+   "n_missing": 14,
+   "pct_label1_if_missing": 28.571,
+   "pct_label1_if_present": 34.414,
+   "chi2": 0.03,
+   "p": 0.862
+  },
+  {
+   "column": "EHQ_EHQ_Total",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 77.778,
+   "pct_label1_if_present": 68.366,
+   "chi2": 0.06,
+   "p": 0.807
+  },
+  {
+   "column": "EHQ_EHQ_Total",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 33.333,
+   "pct_label1_if_present": 34.339,
+   "chi2": 0.0,
+   "p": 1.0
+  },
+  {
+   "column": "SDQ_Emotional_Problems",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Emotional_Problems",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "APQ_CP",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 55.556,
+   "pct_label1_if_present": 68.574,
+   "chi2": 0.227,
+   "p": 0.634
+  },
+  {
+   "column": "APQ_CP",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "APQ_INV",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 55.556,
+   "pct_label1_if_present": 68.574,
+   "chi2": 0.227,
+   "p": 0.634
+  },
+  {
+   "column": "APQ_INV",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "APQ_ID",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 55.556,
+   "pct_label1_if_present": 68.574,
+   "chi2": 0.227,
+   "p": 0.634
+  },
+  {
+   "column": "APQ_ID",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "APQ_PM",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 55.556,
+   "pct_label1_if_present": 68.574,
+   "chi2": 0.227,
+   "p": 0.634
+  },
+  {
+   "column": "APQ_PM",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "APQ_PP",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 55.556,
+   "pct_label1_if_present": 68.574,
+   "chi2": 0.227,
+   "p": 0.634
+  },
+  {
+   "column": "APQ_PP",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Conduct_Problems",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Conduct_Problems",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "APQ_OPD",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 55.556,
+   "pct_label1_if_present": 68.574,
+   "chi2": 0.227,
+   "p": 0.634
+  },
+  {
+   "column": "APQ_OPD",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Difficulties_Total",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Difficulties_Total",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Hyperactivity",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Hyperactivity",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Prosocial",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Prosocial",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Peer_Problems",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Peer_Problems",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Internalizing",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Internalizing",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Externalizing",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Externalizing",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "SDQ_Generating_Impact",
+   "target": "ADHD",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 68.678,
+   "chi2": 1.433,
+   "p": 0.231
+  },
+  {
+   "column": "SDQ_Generating_Impact",
+   "target": "Sex_F",
+   "n_missing": 9,
+   "pct_label1_if_missing": 44.444,
+   "pct_label1_if_present": 34.235,
+   "chi2": 0.084,
+   "p": 0.772
+  },
+  {
+   "column": "MRI_Scan_Location",
+   "target": "ADHD",
+   "n_missing": 2,
+   "pct_label1_if_missing": 100.0,
+   "pct_label1_if_present": 68.388,
+   "chi2": 0.04,
+   "p": 0.842
+  },
+  {
+   "column": "MRI_Scan_Location",
+   "target": "Sex_F",
+   "n_missing": 2,
+   "pct_label1_if_missing": 0.0,
+   "pct_label1_if_present": 34.401,
+   "chi2": 0.077,
+   "p": 0.781
+  }
+ ],
+ "n_children_any_missing_train_dev": 475,
+ "n_children_complete_train_dev": 495,
+ "top_missing_patterns": {
+  "none": 495,
+  "MRI_Age_at_Scan": 204,
+  "Barratt_P2_Occ, Barratt_P2_Edu": 81,
+  "MRI_Age_at_Scan, Barratt_P2_Occ, Barratt_P2_Edu": 34,
+  "Barratt_P2_Occ": 16,
+  "Race, Ethnicity": 14,
+  "ColorVision_CV_Score": 10,
+  "Race": 9,
+  "Barratt_P2_Occ, Barratt_P2_Edu, Barratt_P1_Occ, Barratt_P1_Edu": 8,
+  "MRI_Age_at_Scan, Barratt_P2_Occ": 7
+ },
+ "age": {
+  "missing_pct_train_dev": 28.865979381443296,
+  "missing_pct_test": 0.0,
+  "n_le_0_full_train": 2,
+  "n_le_0_test": 0,
+  "range_train_dev_valid": [
+   5.360255,
+   21.463609
+  ],
+  "range_test": [
+   7.007871,
+   21.561943
+  ],
+  "median_train_dev": 10.777435,
+  "median_test": 10.2467485,
+  "missing_pct_by_site": {
+   "1": 28.6,
+   "2": 30.0,
+   "3": 30.7,
+   "4": 24.0
+  },
+  "missing_pct_by_year": {
+   "2015": 29.2,
+   "2016": 27.9,
+   "2017": 32.2,
+   "2018": 27.4,
+   "2019": 28.6,
+   "2020": 25.0
+  },
+  "missing_pct_by_group": {
+   "female-ADHD": 30.5,
+   "female-control": 27.1,
+   "male-ADHD": 29.3,
+   "male-control": 27.2
+  },
+  "ks_train_dev_vs_test": 0.08364047819112368
+ },
+ "impossible": [
+  {
+   "column": "EHQ_EHQ_Total",
+   "rule": "clip |EHQ| in (100, 100.5] to 100",
+   "n_train": 0,
+   "n_test": 52
+  },
+  {
+   "column": "MRI_Track_Age_at_Scan",
+   "rule": "age at scan outside the 5-21 recruitment range (e.g. 0 = placeholder)",
+   "n_train": 2,
+   "n_test": 0
+  }
+ ],
+ "value_checks": {
+  "ColorVision_score_0_train": 6,
+  "ColorVision_score_lt_10_train": 41,
+  "APQ_min_train": {
+   "APQ_CP": 2.0,
+   "APQ_ID": 5.0,
+   "APQ_INV": 23.0,
+   "APQ_OPD": 7.0,
+   "APQ_PM": 5.0,
+   "APQ_PP": 13.0
+  },
+  "EHQ_abs_gt_100_test": 52,
+  "EHQ_most_common_train": {
+   "100.0": 252,
+   "86.67": 85,
+   "93.34": 71,
+   "73.34": 71,
+   "80.0": 54
+  },
+  "EHQ_most_common_test": {
+   "100.05": 49,
+   "93.38": 27,
+   "66.7": 18,
+   "86.71": 16,
+   "73.37": 15
+  }
+ },
+ "skew": {
+  "Enroll_Year": -0.42,
+  "EHQ_EHQ_Total": -1.62,
+  "ColorVision_CV_Score": -4.91,
+  "APQ_CP": 1.91,
+  "APQ_ID": 0.17,
+  "APQ_INV": -0.29,
+  "APQ_OPD": 0.04,
+  "APQ_PM": 0.91,
+  "APQ_PP": -0.5,
+  "SDQ_Conduct_Problems": 0.95,
+  "SDQ_Emotional_Problems": 0.95,
+  "SDQ_Hyperactivity": -0.12,
+  "SDQ_Peer_Problems": 0.82,
+  "SDQ_Prosocial": -0.82,
+  "SDQ_Difficulties_Total": 0.32,
+  "SDQ_Externalizing": 0.21,
+  "SDQ_Internalizing": 0.73,
+  "SDQ_Generating_Impact": 0.16,
+  "MRI_Age_at_Scan": 0.58
+ },
+ "outliers_3IQR": {
+  "Enroll_Year": 0,
+  "EHQ_EHQ_Total": 16,
+  "ColorVision_CV_Score": 175,
+  "APQ_CP": 28,
+  "APQ_ID": 0,
+  "APQ_INV": 0,
+  "APQ_OPD": 0,
+  "APQ_PM": 0,
+  "APQ_PP": 0,
+  "SDQ_Conduct_Problems": 0,
+  "SDQ_Emotional_Problems": 0,
+  "SDQ_Hyperactivity": 0,
+  "SDQ_Peer_Problems": 0,
+  "SDQ_Prosocial": 0,
+  "SDQ_Difficulties_Total": 0,
+  "SDQ_Externalizing": 0,
+  "SDQ_Internalizing": 0,
+  "SDQ_Generating_Impact": 0,
+  "MRI_Age_at_Scan": 0
+ },
+ "categorical": {
+  "Study_Site": {
+   "n_levels": 4,
+   "rare_levels_lt10": {},
+   "levels_only_in_test": [
+    5.0
+   ],
+   "n_test_children_unseen_level": 3
+  },
+  "Ethnicity": {
+   "n_levels": 4,
+   "rare_levels_lt10": {},
+   "levels_only_in_test": [],
+   "n_test_children_unseen_level": 0
+  },
+  "Race": {
+   "n_levels": 10,
+   "rare_levels_lt10": {
+    "10.0": 9,
+    "4.0": 8,
+    "11.0": 6,
+    "7.0": 2
+   },
+   "levels_only_in_test": [],
+   "n_test_children_unseen_level": 0
+  },
+  "MRI_Scan_Location": {
+   "n_levels": 4,
+   "rare_levels_lt10": {},
+   "levels_only_in_test": [],
+   "n_test_children_unseen_level": 0
+  },
+  "Barratt_P1_Edu": {
+   "n_levels": 7,
+   "rare_levels_lt10": {
+    "3.0": 5
+   },
+   "levels_only_in_test": [],
+   "n_test_children_unseen_level": 0
+  },
+  "Barratt_P1_Occ": {
+   "n_levels": 10,
+   "rare_levels_lt10": {
+    "10.0": 5
+   },
+   "levels_only_in_test": [],
+   "n_test_children_unseen_level": 0
+  },
+  "Barratt_P2_Edu": {
+   "n_levels": 7,
+   "rare_levels_lt10": {
+    "3.0": 4
+   },
+   "levels_only_in_test": [],
+   "n_test_children_unseen_level": 0
+  },
+  "Barratt_P2_Occ": {
+   "n_levels": 10,
+   "rare_levels_lt10": {},
+   "levels_only_in_test": [],
+   "n_test_children_unseen_level": 0
+  },
+  "Enroll_Year": {
+   "n_levels": 6,
+   "rare_levels_lt10": {
+    "2020": 4
+   },
+   "levels_only_in_test": [
+    2021,
+    2022,
+    2023
+   ],
+   "n_test_children_unseen_level": 301
+  }
+ },
+ "assoc_top20_ADHD_Outcome": [
+  {
+   "feature": "SDQ_Hyperactivity",
+   "type": "numeric (point-biserial r)",
+   "value": 0.5613,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "hyper_x_age",
+   "type": "numeric (point-biserial r)",
+   "value": 0.5102,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Externalizing",
+   "type": "numeric (point-biserial r)",
+   "value": 0.5093,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "ext_over_apq_pos",
+   "type": "numeric (point-biserial r)",
+   "value": 0.4858,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Difficulties_Total",
+   "type": "numeric (point-biserial r)",
+   "value": 0.4652,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "ext_over_apq_neg",
+   "type": "numeric (point-biserial r)",
+   "value": 0.4619,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "hyper_per_age",
+   "type": "numeric (point-biserial r)",
+   "value": 0.4595,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Generating_Impact",
+   "type": "numeric (point-biserial r)",
+   "value": 0.4036,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "ext_minus_int",
+   "type": "numeric (point-biserial r)",
+   "value": 0.2916,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "hyper_share",
+   "type": "numeric (point-biserial r)",
+   "value": 0.2768,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Internalizing",
+   "type": "numeric (point-biserial r)",
+   "value": 0.2666,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Conduct_Problems",
+   "type": "numeric (point-biserial r)",
+   "value": 0.2656,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "prosocial_minus_conduct",
+   "type": "numeric (point-biserial r)",
+   "value": -0.263,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Peer_Problems",
+   "type": "numeric (point-biserial r)",
+   "value": 0.2305,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Emotional_Problems",
+   "type": "numeric (point-biserial r)",
+   "value": 0.2106,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Prosocial",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1857,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "impact_per_difficulty",
+   "type": "numeric (point-biserial r)",
+   "value": 0.1748,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "MRI_Scan_Location",
+   "type": "categorical (Cram\u00e9r's V)",
+   "value": 0.1683,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "Enroll_Year",
+   "type": "numeric (point-biserial r)",
+   "value": 0.1627,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "Race",
+   "type": "categorical (Cram\u00e9r's V)",
+   "value": 0.1458,
+   "p_fdr": 0.0374
+  }
+ ],
+ "assoc_top20_Sex_F": [
+  {
+   "feature": "ext_minus_int",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1678,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "SDQ_Hyperactivity",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1626,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "hyper_share",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1554,
+   "p_fdr": 0.0
+  },
+  {
+   "feature": "hyper_x_age",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1487,
+   "p_fdr": 0.0006
+  },
+  {
+   "feature": "SDQ_Externalizing",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1397,
+   "p_fdr": 0.0001
+  },
+  {
+   "feature": "hyper_per_age",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1281,
+   "p_fdr": 0.0031
+  },
+  {
+   "feature": "ext_over_apq_neg",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1261,
+   "p_fdr": 0.0006
+  },
+  {
+   "feature": "SDQ_Prosocial",
+   "type": "numeric (point-biserial r)",
+   "value": 0.1185,
+   "p_fdr": 0.0012
+  },
+  {
+   "feature": "ColorVision_CV_Score",
+   "type": "numeric (point-biserial r)",
+   "value": 0.1183,
+   "p_fdr": 0.0012
+  },
+  {
+   "feature": "ext_over_apq_pos",
+   "type": "numeric (point-biserial r)",
+   "value": -0.1114,
+   "p_fdr": 0.0025
+  },
+  {
+   "feature": "prosocial_minus_conduct",
+   "type": "numeric (point-biserial r)",
+   "value": 0.1051,
+   "p_fdr": 0.0039
+  },
+  {
+   "feature": "SDQ_Emotional_Problems",
+   "type": "numeric (point-biserial r)",
+   "value": 0.0869,
+   "p_fdr": 0.0228
+  },
+  {
+   "feature": "MRI_Scan_Location",
+   "type": "categorical (Cram\u00e9r's V)",
+   "value": 0.0804,
+   "p_fdr": 0.3044
+  },
+  {
+   "feature": "Race",
+   "type": "categorical (Cram\u00e9r's V)",
+   "value": 0.0782,
+   "p_fdr": 0.865
+  },
+  {
+   "feature": "APQ_PP",
+   "type": "numeric (point-biserial r)",
+   "value": -0.0759,
+   "p_fdr": 0.0556
+  },
+  {
+   "feature": "SDQ_Difficulties_Total",
+   "type": "numeric (point-biserial r)",
+   "value": -0.0738,
+   "p_fdr": 0.0619
+  },
+  {
+   "feature": "age_bin",
+   "type": "categorical (Cram\u00e9r's V)",
+   "value": 0.0717,
+   "p_fdr": 0.3044
+  },
+  {
+   "feature": "Barratt_P2_Occ",
+   "type": "numeric (point-biserial r)",
+   "value": -0.0714,
+   "p_fdr": 0.104
+  },
+  {
+   "feature": "APQ_OPD",
+   "type": "numeric (point-biserial r)",
+   "value": -0.0708,
+   "p_fdr": 0.0734
+  },
+  {
+   "feature": "APQ_INV",
+   "type": "numeric (point-biserial r)",
+   "value": -0.0689,
+   "p_fdr": 0.0798
+  }
+ ],
+ "redundancy": {
+  "pairs_ge_0.95": [],
+  "exact_duplicate_columns": [],
+  "sdq_sum_check": [
+   {
+    "composite": "SDQ_SDQ_Externalizing",
+    "sum_of": "Conduct_Problems + Hyperactivity",
+    "n_complete": 961,
+    "n_exact_sum": 961
+   },
+   {
+    "composite": "SDQ_SDQ_Internalizing",
+    "sum_of": "Emotional_Problems + Peer_Problems",
+    "n_complete": 961,
+    "n_exact_sum": 961
+   },
+   {
+    "composite": "SDQ_SDQ_Difficulties_Total",
+    "sum_of": "Emotional_Problems + Conduct_Problems + Hyperactivity + Peer_Problems",
+    "n_complete": 961,
+    "n_exact_sum": 961
+   }
+  ],
+  "pairs_0.8_to_0.95": [
+   [
+    "SDQ_Emotional_Problems",
+    "SDQ_Internalizing",
+    0.836
+   ],
+   [
+    "SDQ_Hyperactivity",
+    "SDQ_Externalizing",
+    0.901
+   ],
+   [
+    "SDQ_Peer_Problems",
+    "SDQ_Internalizing",
+    0.817
+   ],
+   [
+    "SDQ_Difficulties_Total",
+    "SDQ_Externalizing",
+    0.879
+   ],
+   [
+    "SDQ_Difficulties_Total",
+    "SDQ_Internalizing",
+    0.827
+   ]
+  ]
+ },
+ "ks_drift": [
+  {
+   "column": "Enroll_Year",
+   "ks_stat": 0.9926,
+   "p_value": 0.0,
+   "median_train": 2018.0,
+   "median_test": 2022.0,
+   "missing_train": 0.0,
+   "missing_test": 0.0
+  },
+  {
+   "column": "APQ_CP",
+   "ks_stat": 0.203,
+   "p_value": 0.0,
+   "median_train": 3.0,
+   "median_test": 3.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0493
+  },
+  {
+   "column": "APQ_OPD",
+   "ks_stat": 0.1625,
+   "p_value": 0.0,
+   "median_train": 18.0,
+   "median_test": 17.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0493
+  },
+  {
+   "column": "ColorVision_CV_Score",
+   "ks_stat": 0.1589,
+   "p_value": 0.0,
+   "median_train": 14.0,
+   "median_test": 14.0,
+   "missing_train": 0.0165,
+   "missing_test": 0.0296
+  },
+  {
+   "column": "APQ_PP",
+   "ks_stat": 0.1123,
+   "p_value": 0.0067,
+   "median_train": 26.0,
+   "median_test": 25.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0493
+  },
+  {
+   "column": "APQ_PM",
+   "ks_stat": 0.0907,
+   "p_value": 0.0479,
+   "median_train": 16.0,
+   "median_test": 15.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0493
+  },
+  {
+   "column": "SDQ_Peer_Problems",
+   "ks_stat": 0.089,
+   "p_value": 0.0634,
+   "median_train": 2.0,
+   "median_test": 1.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "MRI_Age_at_Scan",
+   "ks_stat": 0.0836,
+   "p_value": 0.0975,
+   "median_train": 10.7774,
+   "median_test": 10.2467,
+   "missing_train": 0.2897,
+   "missing_test": 0.0
+  },
+  {
+   "column": "SDQ_Internalizing",
+   "ks_stat": 0.0669,
+   "p_value": 0.2803,
+   "median_train": 4.0,
+   "median_test": 4.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "EHQ_EHQ_Total",
+   "ks_stat": 0.0599,
+   "p_value": 0.3623,
+   "median_train": 74.47,
+   "median_test": 73.37,
+   "missing_train": 0.0093,
+   "missing_test": 0.0033
+  },
+  {
+   "column": "SDQ_Difficulties_Total",
+   "ks_stat": 0.0533,
+   "p_value": 0.5578,
+   "median_train": 12.0,
+   "median_test": 11.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "SDQ_Conduct_Problems",
+   "ks_stat": 0.0532,
+   "p_value": 0.56,
+   "median_train": 2.0,
+   "median_test": 1.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "SDQ_Generating_Impact",
+   "ks_stat": 0.047,
+   "p_value": 0.7118,
+   "median_train": 4.0,
+   "median_test": 4.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "SDQ_Hyperactivity",
+   "ks_stat": 0.0456,
+   "p_value": 0.7451,
+   "median_train": 5.0,
+   "median_test": 6.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "SDQ_Emotional_Problems",
+   "ks_stat": 0.0375,
+   "p_value": 0.911,
+   "median_train": 2.0,
+   "median_test": 2.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "APQ_INV",
+   "ks_stat": 0.0306,
+   "p_value": 0.9804,
+   "median_train": 40.0,
+   "median_test": 40.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0493
+  },
+  {
+   "column": "SDQ_Prosocial",
+   "ks_stat": 0.0292,
+   "p_value": 0.9904,
+   "median_train": 8.0,
+   "median_test": 8.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "SDQ_Externalizing",
+   "ks_stat": 0.0257,
+   "p_value": 0.9982,
+   "median_train": 7.0,
+   "median_test": 7.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0987
+  },
+  {
+   "column": "APQ_ID",
+   "ks_stat": 0.0249,
+   "p_value": 0.9985,
+   "median_train": 13.0,
+   "median_test": 13.0,
+   "missing_train": 0.0093,
+   "missing_test": 0.0493
+  }
+ ],
+ "chi2_drift": [
+  {
+   "column": "Enroll_Year",
+   "chi2": 1261.179,
+   "p_value": 0.0,
+   "cramers_v": 0.995,
+   "levels_only_in_test": [
+    2021,
+    2022,
+    2023
+   ]
+  },
+  {
+   "column": "Study_Site",
+   "chi2": 860.8425,
+   "p_value": 0.0,
+   "cramers_v": 0.822,
+   "levels_only_in_test": [
+    5.0
+   ]
+  },
+  {
+   "column": "MRI_Scan_Location",
+   "chi2": 660.7501,
+   "p_value": 0.0,
+   "cramers_v": 0.7202,
+   "levels_only_in_test": []
+  },
+  {
+   "column": "Barratt_P2_Occ",
+   "chi2": 59.8956,
+   "p_value": 0.0,
+   "cramers_v": 0.2168,
+   "levels_only_in_test": []
+  },
+  {
+   "column": "Barratt_P2_Edu",
+   "chi2": 47.8552,
+   "p_value": 0.0,
+   "cramers_v": 0.1938,
+   "levels_only_in_test": []
+  },
+  {
+   "column": "Barratt_P1_Edu",
+   "chi2": 42.0604,
+   "p_value": 0.0,
+   "cramers_v": 0.1817,
+   "levels_only_in_test": []
+  },
+  {
+   "column": "Barratt_P1_Occ",
+   "chi2": 41.8837,
+   "p_value": 0.0,
+   "cramers_v": 0.1813,
+   "levels_only_in_test": []
+  },
+  {
+   "column": "Race",
+   "chi2": 28.1409,
+   "p_value": 0.0017,
+   "cramers_v": 0.1486,
+   "levels_only_in_test": []
+  },
+  {
+   "column": "Ethnicity",
+   "chi2": 11.2374,
+   "p_value": 0.024,
+   "cramers_v": 0.0939,
+   "levels_only_in_test": []
+  }
+ ],
+ "seconds_adversarial": 40.0,
+ "adversarial_auc": {
+  "metadata (all)": {
+   "mean": 0.9997633936116275,
+   "folds": [
+    0.9993,
+    0.9995,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "metadata without site/scan/year": {
+   "mean": 0.8321500197171989,
+   "folds": [
+    0.8552,
+    0.7964,
+    0.8416,
+    0.8205,
+    0.847
+   ]
+  },
+  "connectome node stats (1,200)": {
+   "mean": 0.730165061123317,
+   "folds": [
+    0.7218,
+    0.7686,
+    0.7009,
+    0.7075,
+    0.7519
+   ]
+  },
+  "connectome raw edges (19,900)": {
+   "mean": 0.7660816292039886,
+   "folds": [
+    0.7184,
+    0.7872,
+    0.7478,
+    0.7726,
+    0.8044
+   ]
+  }
+ },
+ "adversarial_top20": {
+  "metadata (all)": [
+   "Enroll_Year",
+   "Study_Site",
+   "MRI_Scan_Location",
+   "MRI_Age_at_Scan",
+   "APQ_OPD",
+   "ColorVision_CV_Score",
+   "EHQ_EHQ_Total",
+   "Barratt_P1_Occ",
+   "APQ_ID",
+   "SDQ_Generating_Impact",
+   "SDQ_Internalizing",
+   "APQ_INV",
+   "APQ_PM",
+   "SDQ_Prosocial",
+   "Barratt_P2_Occ",
+   "SDQ_Hyperactivity",
+   "Barratt_P1_Edu",
+   "SDQ_Emotional_Problems",
+   "SDQ_Externalizing",
+   "Barratt_P2_Edu"
+  ],
+  "metadata without site/scan/year": [
+   "MRI_Age_at_Scan",
+   "EHQ_EHQ_Total",
+   "Barratt_P2_Occ",
+   "APQ_OPD",
+   "ColorVision_CV_Score",
+   "APQ_INV",
+   "APQ_PP",
+   "APQ_CP",
+   "APQ_ID",
+   "APQ_PM",
+   "SDQ_Prosocial",
+   "SDQ_Difficulties_Total",
+   "Barratt_P2_Edu",
+   "Barratt_P1_Occ",
+   "SDQ_Generating_Impact",
+   "Barratt_P1_Edu",
+   "SDQ_Hyperactivity",
+   "SDQ_Externalizing",
+   "Race",
+   "SDQ_Emotional_Problems"
+  ],
+  "connectome node stats (1,200)": [
+   "pos_strength_r089",
+   "pos_strength_r079",
+   "strength_r044",
+   "pos_strength_r158",
+   "strength_r178",
+   "abs_strength_r167",
+   "strength_r053",
+   "pos_strength_r047",
+   "neg_strength_r122",
+   "sd_r167",
+   "pos_strength_r180",
+   "pos_strength_r156",
+   "sd_r120",
+   "strength_r070",
+   "neg_strength_r022",
+   "strength_r162",
+   "pos_strength_r142",
+   "strength_r047",
+   "pos_strength_r077",
+   "pos_strength_r083"
+  ],
+  "connectome raw edges (19,900)": [
+   "151throw_192thcolumn",
+   "151throw_173thcolumn",
+   "20throw_83thcolumn",
+   "123throw_175thcolumn",
+   "54throw_69thcolumn",
+   "76throw_185thcolumn",
+   "54throw_80thcolumn",
+   "53throw_89thcolumn",
+   "79throw_176thcolumn",
+   "35throw_137thcolumn",
+   "22throw_70thcolumn",
+   "123throw_168thcolumn",
+   "26throw_129thcolumn",
+   "61throw_79thcolumn",
+   "47throw_63thcolumn",
+   "165throw_173thcolumn",
+   "152throw_160thcolumn",
+   "155throw_196thcolumn",
+   "36throw_180thcolumn",
+   "136throw_174thcolumn"
+  ]
+ },
+ "connectome": {
+  "n_edges": 19900,
+  "n_regions": 200,
+  "file_order_is_row_major_upper_triangle": true,
+  "nan_train": 0,
+  "nan_test": 0,
+  "min_train": -0.875395655632019,
+  "max_train": 0.9590231776237488,
+  "min_test": -0.9063087105751038,
+  "max_test": 0.9834812879562378,
+  "max_asymmetry_after_rebuild": 0.0,
+  "diagonal_all_one": true,
+  "frac_abs_edge_gt_0.999": 0.0,
+  "seconds_min_eigenvalues": 2.2,
+  "min_eig_train": {
+   "min": 0.01541839070534856,
+   "median": 0.04287140510047683,
+   "max": 0.07611562122974935,
+   "n_not_pd": 0
+  },
+  "min_eig_test": {
+   "min": -36.4153802900033,
+   "median": 0.042678619787398606,
+   "max": 0.06272156320121425,
+   "n_not_pd": 4
+  },
+  "children_with_zero_edges_train": {
+   "dlsMC4TXL4e8": 397,
+   "FIDen5rdMc0v": 199,
+   "syeyZjEx8FUx": 199,
+   "wWZUoBUOOXhT": 397
+  },
+  "children_with_zero_edges_test": {
+   "fJ18nx0flUWU": 397,
+   "iUhm6elzNZnR": 11385,
+   "6mGSjnkluhCm": 4675,
+   "7U96jnm3G0nL": 1564
+  },
+  "non_pd_test_ids": [
+   "fJ18nx0flUWU",
+   "iUhm6elzNZnR",
+   "6mGSjnkluhCm",
+   "7U96jnm3G0nL"
+  ],
+  "non_pd_test_min_eig": [
+   -7.39,
+   -8.01,
+   -36.42,
+   -8.61
+  ],
+  "min_eig_after_ensure_pd_test": 0.0003421465747281893,
+  "min_eig_after_shrink_0.1_train": 0.11387655163481371
+ },
+ "mean_edge_by_site": [
+  {
+   "set": "test",
+   "site": "4",
+   "median": 0.02329999953508377,
+   "count": 301
+  },
+  {
+   "set": "test",
+   "site": "5",
+   "median": 0.04610000178217888,
+   "count": 3
+  },
+  {
+   "set": "train-dev",
+   "site": "1",
+   "median": 0.013199999928474426,
+   "count": 518
+  },
+  {
+   "set": "train-dev",
+   "site": "2",
+   "median": 0.024700000882148743,
+   "count": 10
+  },
+  {
+   "set": "train-dev",
+   "site": "3",
+   "median": 0.01360000018030405,
+   "count": 342
+  },
+  {
+   "set": "train-dev",
+   "site": "4",
+   "median": 0.01600000075995922,
+   "count": 100
+  }
+ ],
+ "mean_edge_kruskal_sites_train_dev": 0.48952258626812895,
+ "edge_group_differences": {
+  "female_minus_male": {
+   "max_abs_diff_z": 0.09736007149079556,
+   "n_edges_p_lt_0.001": 270,
+   "n_edges_fdr_lt_0.05": 169,
+   "min_p": 1.4668812724491852e-07,
+   "expected_p_lt_0.001_by_chance": 19.900000000000002
+  },
+  "adhd_minus_control": {
+   "max_abs_diff_z": 0.07236086042590828,
+   "n_edges_p_lt_0.001": 47,
+   "n_edges_fdr_lt_0.05": 0,
+   "min_p": 2.47683887059923e-05,
+   "expected_p_lt_0.001_by_chance": 19.900000000000002
+  }
+ },
+ "node_strength_differences": {
+  "female_minus_male": {
+   "n_regions_fdr_lt_0.05": 3,
+   "max_abs_d": 0.24084536731243134,
+   "top10_regions": [
+    12,
+    27,
+    114,
+    113,
+    103,
+    148,
+    45,
+    1,
+    43,
+    128
+   ],
+   "top10_d": [
+    -0.2409999966621399,
+    -0.22599999606609344,
+    -0.2240000069141388,
+    -0.21299999952316284,
+    0.210999995470047,
+    -0.20800000429153442,
+    -0.2070000022649765,
+    0.20600000023841858,
+    -0.19699999690055847,
+    -0.19300000369548798
+   ]
+  },
+  "adhd_minus_control": {
+   "n_regions_fdr_lt_0.05": 0,
+   "max_abs_d": 0.14613088965415955,
+   "top10_regions": [
+    162,
+    161,
+    101,
+    142,
+    36,
+    52,
+    37,
+    144,
+    72,
+    143
+   ],
+   "top10_d": [
+    -0.1459999978542328,
+    -0.14300000667572021,
+    -0.13899999856948853,
+    -0.1340000033378601,
+    0.13199999928474426,
+    -0.12800000607967377,
+    0.12700000405311584,
+    -0.12300000339746475,
+    0.12099999934434891,
+    -0.11599999666213989
+   ]
+  }
+ },
+ "pca_explained_variance": [
+  0.0487,
+  0.0289
+ ],
+ "pc1_corr_with_mean_edge": 0.7136860500507474,
+ "pc_label_tests": {
+  "PC1_ADHD": 0.9389601251023298,
+  "PC1_Sex_F": 0.020232350702563174,
+  "PC2_ADHD": 0.29553429790972296,
+  "PC2_Sex_F": 0.047084810718282855
+ }
+}
