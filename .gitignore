@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- Project rules ----
+.ipynb_checkpoints/
+.venv/
+.DS_Store
+
+# Data is never committed (keep the folder placeholder)
+data/raw/*
+!data/raw/.gitkeep
+data/**/*.csv
+*.xlsx
+*.parquet
+
+# Large model artefacts
+outputs/*.pkl
