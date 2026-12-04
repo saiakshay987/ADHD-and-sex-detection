@@ -236,3 +236,6 @@ data/**/*.csv
 
 # Large model artefacts
 outputs/*.pkl
+
+# Cached STATELESS features (rebuild with: python -m src.build_features)
+data/processed/

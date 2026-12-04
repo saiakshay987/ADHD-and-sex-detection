@@ -1,7 +1,378 @@
-"""[A] Metadata pipeline (impute, encode, scale) as sklearn transformers fitted inside each fold."""
+"""[A] Metadata preprocessing: missing values (B1-B6), encoding (C1-C5) and scaling (G1-G2).
 
-# TODO:
-#   - impute
-#   - encode
-#   - scale
-#   - build_meta_pipeline()
+Every FITTED step is an sklearn transformer, so it is refit on the training rows of each fold
+when it sits inside a Pipeline. ``make_meta_pipeline`` assembles any combination into one
+ColumnTransformer with pandas output.
+
+Technique map
+-------------
+B1  median / most-frequent imputation ........ FITTED   make_imputer('median')
+B2  + missing-indicator columns ............. FITTED   make_imputer('indicator')
+B3  native NaN passthrough (LightGBM/XGBoost)  STATELESS make_imputer('native')
+B4  KNNImputer(k=5) after scaling ........... FITTED   make_imputer('knn')
+B5  IterativeImputer (metadata only) ........ FITTED   make_imputer('iterative')
+B6  GroupMedianImputer (site / age-bin) ..... FITTED
+C1  OneHotEncoder(handle_unknown='ignore') .. FITTED
+C2  NativeCategorical (category dtype) ...... STATELESS (categories fixed from the Data Dictionary)
+C3  OrderedCategoryEncoder (explicit orders)  FITTED (orders fixed, sklearn OrdinalEncoder underneath)
+C4  TargetEncoder (sklearn, cross-fitted) ... FITTED
+C5  OneHotEncoder(min_frequency=10) and RareLevelGrouper  FITTED
+G1  StandardScaler .......................... FITTED
+G2  RobustScaler, QuantileTransformer(normal) FITTED
+"""
+from __future__ import annotations
+
+from typing import Sequence
+
+import numpy as np
+import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin, clone
+from sklearn.compose import ColumnTransformer
+from sklearn.experimental import enable_iterative_imputer  # noqa: F401
+from sklearn.impute import IterativeImputer, KNNImputer, SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import (FunctionTransformer, OneHotEncoder, OrdinalEncoder,
+                                   QuantileTransformer, RobustScaler, StandardScaler,
+                                   TargetEncoder)
+
+from src.config import SEED
+from src.data import (AGE_COL, EDU_LEVELS, NOMINAL_COLS, NUMERIC_COLS, OCC_LEVELS,
+                      ORDINAL_COLS, SCAN_LOC_COL, SITE_COLUMNS, VALID_CODES)
+from src.features_meta import age_bin
+
+RARE_MIN_COUNT = 10
+
+#: C3 explicit orders, from the Data Dictionary (low -> high education / occupational prestige).
+ORDINAL_ORDERS = {
+    "Barratt_Barratt_P1_Edu": EDU_LEVELS,
+    "Barratt_Barratt_P2_Edu": EDU_LEVELS,
+    "Barratt_Barratt_P1_Occ": OCC_LEVELS,
+    "Barratt_Barratt_P2_Occ": OCC_LEVELS,
+}
+
+
+def _cols_present(cols):
+    """Column selector that keeps only the listed columns present in X (keeps list order)."""
+    cols = list(cols)
+
+    def select(X):
+        return [c for c in cols if c in X.columns]
+    return select
+
+
+# ======================================================================================
+# B: missing values
+# ======================================================================================
+class GroupMedianImputer(BaseEstimator, TransformerMixin):
+    """B6 (FITTED). Fill NaN with the median of the child's group, learned on the training fold.
+
+    group_col : a column of X (e.g. 'MRI_Track_Scan_Location' or 'Basic_Demos_Study_Site'), or
+        'age_bin' to group by age bins (<10, 10-13, >13, missing) computed from ``age_col``.
+    Groups unseen in fit, NaN groups, and groups whose median is NaN fall back to the overall
+    training median. The group column is dropped from the output when drop_group=True.
+    """
+
+    def __init__(self, group_col: str = SCAN_LOC_COL, age_col: str = AGE_COL, drop_group: bool = True):
+        self.group_col = group_col
+        self.age_col = age_col
+        self.drop_group = drop_group
+
+    def _groups(self, X):
+        if self.group_col == "age_bin" and "age_bin" not in X.columns:
+            return age_bin(X[self.age_col])
+        return X[self.group_col].astype(object).where(X[self.group_col].notna(), "missing")
+
+    def fit(self, X, y=None):
+        X = pd.DataFrame(X)
+        self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+        drop = {self.group_col} if self.drop_group else set()
+        self.columns_ = [c for c in X.columns if c not in drop and c != "age_bin"
+                         and pd.api.types.is_numeric_dtype(X[c])]
+        g = self._groups(X)
+        self.overall_ = X[self.columns_].median()
+        self.group_medians_ = X[self.columns_].groupby(g.to_numpy()).median()
+        return self
+
+    def transform(self, X):
+        X = pd.DataFrame(X)
+        out = X.copy()
+        g = self._groups(X).to_numpy()
+        fill = self.group_medians_.reindex(g)              # unseen group -> NaN row
+        fill = fill.fillna(self.overall_)                  # fallback to overall median
+        fill.index = X.index
+        out[self.columns_] = X[self.columns_].fillna(fill)
+        out[self.columns_] = out[self.columns_].fillna(self.overall_)
+        if self.drop_group and self.group_col in out.columns:
+            out = out.drop(columns=[self.group_col])
+        return out
+
+    def get_feature_names_out(self, input_features=None):
+        names = [c for c in self.feature_names_in_ if not (self.drop_group and c == self.group_col)]
+        return np.asarray(names, dtype=object)
+
+
+def make_imputer(kind: str = "median", group_col: str = SCAN_LOC_COL, k: int = 5):
+    """Numeric imputer for technique B1-B6.
+
+    'median' (B1), 'indicator' (B2: median + missing-indicator columns), 'native' (B3: keep NaN
+    for LightGBM/XGBoost/CatBoost), 'knn' (B4: StandardScaler -> KNNImputer(k)), 'iterative'
+    (B5: IterativeImputer, random_state=SEED), 'group' (B6: GroupMedianImputer by group_col).
+    """
+    if kind == "median":
+        return SimpleImputer(strategy="median")
+    if kind == "indicator":
+        return SimpleImputer(strategy="median", add_indicator=True)
+    if kind == "native":
+        return "passthrough"
+    if kind == "knn":
+        return Pipeline([("scale", StandardScaler()), ("knn", KNNImputer(n_neighbors=k))])
+    if kind == "iterative":
+        return IterativeImputer(random_state=SEED, max_iter=10, sample_posterior=False)
+    if kind == "group":
+        return GroupMedianImputer(group_col=group_col)
+    raise ValueError(f"unknown imputer {kind!r}")
+
+
+def make_categorical_imputer(kind: str = "most_frequent"):
+    """B1 for categoricals: most-frequent level (FITTED)."""
+    return SimpleImputer(strategy="most_frequent")
+
+
+# ======================================================================================
+# C: encoding
+# ======================================================================================
+class NativeCategorical(BaseEstimator, TransformerMixin):
+    """C2 (STATELESS). Cast categorical columns to pandas 'category' dtype for LightGBM/CatBoost.
+
+    Categories come from ``categories`` (default: the documented codes in VALID_CODES), not from
+    the data, so train and test always share the same category list and nothing is learned.
+    Values outside the list become NaN; NaN stays NaN (handled natively by the model).
+    Columns without a known list keep their observed values cast to 'category'.
+    """
+
+    def __init__(self, categories: dict | None = None):
+        self.categories = categories
+
+    def fit(self, X, y=None):
+        self.feature_names_in_ = np.asarray(pd.DataFrame(X).columns, dtype=object)
+        return self
+
+    def transform(self, X):
+        X = pd.DataFrame(X).copy()
+        cats = VALID_CODES if self.categories is None else self.categories
+        for c in X.columns:
+            if c in cats:
+                X[c] = pd.Categorical(X[c], categories=cats[c])
+            else:
+                X[c] = X[c].astype("category")
+        return X
+
+    def get_feature_names_out(self, input_features=None):
+        return self.feature_names_in_
+
+
+class OrderedCategoryEncoder(BaseEstimator, TransformerMixin):
+    """C3 (FITTED). Map ordered categorical codes to ranks 0..k-1 with explicit orders.
+
+    orders : {column: [lowest, ..., highest]} (default ORDINAL_ORDERS from the Data Dictionary).
+    Columns of X not in ``orders`` pass through unchanged, so it can sit at the head of a numeric
+    branch. Unknown codes and NaN become NaN (to be imputed later).
+    """
+
+    def __init__(self, orders: dict | None = None):
+        self.orders = orders
+
+    def fit(self, X, y=None):
+        X = pd.DataFrame(X)
+        self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+        orders = ORDINAL_ORDERS if self.orders is None else self.orders
+        self.cols_ = [c for c in X.columns if c in orders]
+        self.encoder_ = None
+        if self.cols_:
+            self.encoder_ = OrdinalEncoder(
+                categories=[list(map(float, orders[c])) for c in self.cols_],
+                handle_unknown="use_encoded_value", unknown_value=np.nan,
+                encoded_missing_value=np.nan).fit(X[self.cols_].astype(float))
+        return self
+
+    def transform(self, X):
+        X = pd.DataFrame(X).copy()
+        if self.encoder_ is not None:
+            X[self.cols_] = self.encoder_.transform(X[self.cols_].astype(float))
+        return X
+
+    def get_feature_names_out(self, input_features=None):
+        return self.feature_names_in_
+
+
+class RareLevelGrouper(BaseEstimator, TransformerMixin):
+    """C5 (FITTED). Replace levels seen in fewer than ``min_count`` training children by 'rare'.
+
+    Levels unseen in fit are also mapped to 'rare'. NaN stays NaN. Output columns are strings
+    (object dtype), ready for a OneHotEncoder.
+    """
+
+    def __init__(self, min_count: int = RARE_MIN_COUNT, rare_label: str = "rare"):
+        self.min_count = min_count
+        self.rare_label = rare_label
+
+    def fit(self, X, y=None):
+        X = pd.DataFrame(X)
+        self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+        self.frequent_ = {}
+        for c in X.columns:
+            vc = X[c].dropna().astype(str).value_counts()
+            self.frequent_[c] = set(vc.index[vc >= self.min_count])
+        return self
+
+    def transform(self, X):
+        X = pd.DataFrame(X)
+        out = pd.DataFrame(index=X.index)
+        for c in self.feature_names_in_:
+            s = X[c].astype(object).where(X[c].isna(), X[c].astype(str))
+            keep = s.isna() | s.isin(self.frequent_[c])
+            out[c] = s.where(keep, self.rare_label)
+        return out
+
+    def get_feature_names_out(self, input_features=None):
+        return self.feature_names_in_
+
+
+def _to_str(X):
+    """Categorical codes -> strings (NaN kept) so encoders see one consistent type."""
+    X = pd.DataFrame(X)
+    return X.astype(object).where(X.isna(), X.astype(str))
+
+
+def make_encoder(kind: str = "onehot", impute: str = "most_frequent", min_frequency: int = RARE_MIN_COUNT,
+                 seed: int = SEED):
+    """Encoder for nominal columns (techniques C1-C5).
+
+    'onehot' (C1), 'onehot_rare' (C5: OneHotEncoder(min_frequency)), 'rare_group' (C5:
+    RareLevelGrouper -> one-hot), 'ordinal' (codes -> integers, unknown -> NaN; for trees),
+    'target' (C4: sklearn TargetEncoder, cross-fitted inside fit_transform), 'native' (C2).
+    impute : 'most_frequent' fills NaN first (B1); 'keep' leaves NaN as its own level.
+    """
+    steps = []
+    if kind == "native":
+        return NativeCategorical()
+    if impute == "most_frequent":
+        steps.append(("impute", SimpleImputer(strategy="most_frequent")))
+    steps.append(("str", FunctionTransformer(_to_str, feature_names_out="one-to-one")))
+    if kind == "onehot":
+        steps.append(("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)))
+    elif kind == "onehot_rare":
+        steps.append(("onehot", OneHotEncoder(handle_unknown="infrequent_if_exist",
+                                              min_frequency=min_frequency, sparse_output=False)))
+    elif kind == "rare_group":
+        steps += [("rare", RareLevelGrouper(min_count=min_frequency)),
+                  ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]
+    elif kind == "ordinal":
+        steps.append(("ordinal", OrdinalEncoder(handle_unknown="use_encoded_value",
+                                                unknown_value=np.nan, encoded_missing_value=np.nan)))
+    elif kind == "target":
+        steps.append(("target", TargetEncoder(target_type="binary", random_state=seed)))
+    else:
+        raise ValueError(f"unknown encoder {kind!r}")
+    return Pipeline(steps)
+
+
+# ======================================================================================
+# G1-G2: scaling
+# ======================================================================================
+def make_scaler(kind: str | None = "standard", n_quantiles: int = 200):
+    """'standard' (G1), 'robust' / 'quantile' (G2: QuantileTransformer(output='normal')), None."""
+    if kind in (None, "none", "passthrough"):
+        return "passthrough"
+    if kind == "standard":
+        return StandardScaler()
+    if kind == "robust":
+        return RobustScaler()
+    if kind == "quantile":
+        return QuantileTransformer(output_distribution="normal", n_quantiles=n_quantiles,
+                                   random_state=SEED)
+    raise ValueError(f"unknown scaler {kind!r}")
+
+
+# ======================================================================================
+# Assembly
+# ======================================================================================
+DEFAULTS = {
+    "linear": {"impute": "median", "encode": "onehot", "scale": "standard"},
+    "tree": {"impute": "native", "encode": "native", "scale": None},
+}
+
+
+def make_meta_pipeline(kind: str = "linear", impute: str | None = None, encode: str | None = None,
+                       scale: str | None = "default", numeric_cols: Sequence[str] | None = None,
+                       nominal_cols: Sequence[str] | None = None,
+                       ordinal_cols: Sequence[str] | None = None, drop_site: bool = False,
+                       group_col: str = SCAN_LOC_COL, min_frequency: int = RARE_MIN_COUNT,
+                       ordinal_as: str = "rank") -> ColumnTransformer:
+    """Build one ColumnTransformer for the metadata from techniques B, C and G1/G2.
+
+    kind : 'linear' (defaults: median impute, one-hot, StandardScaler) or 'tree' (defaults:
+        native NaN, native category dtype, no scaling).
+    impute : 'median' | 'indicator' | 'native' | 'knn' | 'iterative' | 'group'
+    encode : 'onehot' | 'onehot_rare' | 'rare_group' | 'ordinal' | 'target' | 'native'
+        (applies to nominal columns).
+    scale : 'standard' | 'robust' | 'quantile' | None ('default' uses the kind's default).
+    ordinal_as : 'rank' maps Barratt codes to ranks with explicit orders (C3) inside the numeric
+        branch; 'nominal' treats them as nominal columns instead.
+    drop_site : remove SITE_COLUMNS (enrol year, study site, scan location) from every branch.
+
+    Columns not listed are dropped. Lists default to NUMERIC_COLS, NOMINAL_COLS and
+    ORDINAL_COLS and are filtered to the columns present in X at fit time.
+    The numeric branch is: C3 ranks -> imputer -> scaler.
+    """
+    d = DEFAULTS[kind]
+    impute = impute or d["impute"]
+    encode = encode or d["encode"]
+    scale = d["scale"] if scale == "default" else scale
+
+    numeric_cols = list(NUMERIC_COLS if numeric_cols is None else numeric_cols)
+    nominal_cols = list(NOMINAL_COLS if nominal_cols is None else nominal_cols)
+    ordinal_cols = list(ORDINAL_COLS if ordinal_cols is None else ordinal_cols)
+    if ordinal_as == "nominal":
+        nominal_cols, ordinal_cols = nominal_cols + ordinal_cols, []
+    if drop_site:
+        numeric_cols = [c for c in numeric_cols if c not in SITE_COLUMNS]
+        nominal_cols = [c for c in nominal_cols if c not in SITE_COLUMNS]
+
+    num_steps = []
+    if ordinal_cols:
+        num_steps.append(("ordinal", OrderedCategoryEncoder()))
+    num_branch_cols = numeric_cols + ordinal_cols
+    if impute == "group":
+        if group_col != "age_bin" and group_col not in num_branch_cols:
+            num_branch_cols = num_branch_cols + [group_col]
+        elif group_col == "age_bin" and AGE_COL not in num_branch_cols:
+            raise ValueError("group_col='age_bin' needs the age column in numeric_cols")
+    imp = make_imputer(impute, group_col=group_col)
+    if imp != "passthrough":
+        num_steps.append(("impute", imp))
+    sc = make_scaler(scale)
+    if sc != "passthrough":
+        num_steps.append(("scale", sc))
+    if not num_steps:
+        num_steps.append(("identity", FunctionTransformer(feature_names_out="one-to-one")))
+
+    # 'native' keeps NaN for the model. With 'indicator', NaN is kept as its own level for the
+    # encoders that turn it into a column (one-hot) or a value (target); 'ordinal' would leave a
+    # raw NaN, so it is imputed instead.
+    keep_nan = impute == "native" or (impute == "indicator" and encode != "ordinal")
+    cat_impute = "keep" if keep_nan else "most_frequent"
+    enc = make_encoder(encode, impute=cat_impute, min_frequency=min_frequency)
+
+    transformers = []
+    if num_branch_cols:
+        transformers.append(("num", Pipeline(num_steps), _cols_present(num_branch_cols)))
+    if nominal_cols:
+        transformers.append(("cat", enc, _cols_present(nominal_cols)))
+    ct = ColumnTransformer(transformers, remainder="drop", verbose_feature_names_out=False)
+    return ct.set_output(transform="pandas")
+
+
+def clone_pipeline(p):
+    """sklearn.clone, re-exported for notebooks."""
+    return clone(p)
