@@ -63,3 +63,23 @@ def subgroup_table(exp_id: str) -> pd.DataFrame:
     tab = per_group_report(y_a.loc[oof.index], y_s.loc[oof.index], oof["pred_adhd"].to_numpy())
     return tab.reset_index().assign(exp_id=exp_id)[
         ["exp_id", "group", "n", "precision", "recall", "f1", "accuracy", "pred_pos_rate"]]
+
+
+def sex_subgroup_table(exp_id: str) -> pd.DataFrame:
+    """ADHD precision, recall and F1 among all girls and among all boys (out-of-fold predictions of ``exp_id``).
+
+    Complements subgroup_table: inside one of the four groups precision is trivially 1 or 0, while inside a
+    sex both classes are present, so all three scores are meaningful.
+    """
+    from sklearn.metrics import f1_score, precision_score, recall_score
+    oof = results.load_oof(exp_id)
+    y_a, y_s = features.get_labels(oof.index)
+    y_a, y_s = y_a.loc[oof.index].to_numpy(), y_s.loc[oof.index].to_numpy()
+    pred = oof["pred_adhd"].to_numpy()
+    rows = []
+    for name, m in (("girls", y_s == 1), ("boys", y_s == 0)):
+        rows.append({"exp_id": exp_id, "group": name, "n": int(m.sum()), "n_adhd": int(y_a[m].sum()),
+                     "precision": precision_score(y_a[m], pred[m], zero_division=0),
+                     "recall": recall_score(y_a[m], pred[m], zero_division=0),
+                     "f1": f1_score(y_a[m], pred[m], zero_division=0), "pred_pos_rate": float(pred[m].mean())})
+    return pd.DataFrame(rows)

@@ -1,0 +1,23 @@
+{
+  "weighting": {
+    "best": "E10-weights",
+    "baseline": "E04",
+    "gain": 0.0013,
+    "baseline_sd": 0.0219,
+    "decisive": false
+  },
+  "threshold": {
+    "best": "E11-nested",
+    "baseline": "E10-weights",
+    "gain": 0.0149,
+    "baseline_sd": 0.0149,
+    "decisive": true
+  },
+  "sdq": {
+    "best": "PPD-sdq",
+    "baseline": "E11-nested",
+    "gain": 0.0025,
+    "baseline_sd": 0.0071,
+    "decisive": false
+  }
+}
