@@ -20,6 +20,7 @@ boruta
 networkx
 statsmodels
 joblib
+threadpoolctl
 pyarrow
 shap
 matplotlib
