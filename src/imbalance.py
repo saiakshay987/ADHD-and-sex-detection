@@ -16,7 +16,7 @@ from sklearn.base import clone
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.utils.class_weight import compute_class_weight
 
-from src.config import SEED
+from src.config import N_JOBS, SEED
 from src.cv import joint_group  # noqa: F401  (H1 re-export)
 from src.metrics import project_score, sample_weights, weighted_f1  # noqa: F401  (H2 re-export)
 
@@ -134,7 +134,7 @@ def make_undersampling_pipeline(estimator, preprocess=None, seed: int = SEED):
 def make_easy_ensemble(n_estimators: int = 10, estimator=None, seed: int = SEED):
     """H6. EasyEnsembleClassifier: AdaBoost learners, each on a balanced random under-sample."""
     from imblearn.ensemble import EasyEnsembleClassifier
-    return EasyEnsembleClassifier(n_estimators=n_estimators, estimator=estimator, random_state=seed, n_jobs=-1)
+    return EasyEnsembleClassifier(n_estimators=n_estimators, estimator=estimator, random_state=seed, n_jobs=N_JOBS)
 
 
 def make_balanced_rf(n_estimators: int = 500, seed: int = SEED, **kw):
@@ -142,7 +142,7 @@ def make_balanced_rf(n_estimators: int = 500, seed: int = SEED, **kw):
     from imblearn.ensemble import BalancedRandomForestClassifier
     return BalancedRandomForestClassifier(n_estimators=n_estimators, sampling_strategy="all",
                                           replacement=True, bootstrap=False, random_state=seed,
-                                          n_jobs=-1, **kw)
+                                          n_jobs=N_JOBS, **kw)
 
 
 # --------------------------------------------------------------------------------------
