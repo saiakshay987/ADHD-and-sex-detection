@@ -14,3 +14,8 @@ Seed: `SEED = 42` (set in `src/config.py`).
 - `python -m pytest` runs the metric, connectome, split and fold-safety tests.
 - `notebooks/00_eda.ipynb` is the EDA (report: `docs/EDA_REPORT.md`). `notebooks/01_preprocessing.ipynb` demonstrates every preprocessing technique on fold 0 (catalogue: `docs/PREPROCESSING.md`).
 - Held-out IDs: `outputs/holdout_ids.csv`. Shared CV folds: `results/folds.csv`.
+
+## Experiments
+- Every experiment is one script in `experiments/<P>/` that calls `run_cv` (`src/cv.py`); rules, template and the `ModelSpec` hand-off contract are in `experiments/README.md`.
+- Rows are saved as `results/rows/<exp_id>.json` and `results/oof/<exp_id>.csv`; `python -c "from src.results import build_table1; build_table1()"` writes `outputs/table1.csv` and `results/all_rows.csv`.
+- Determinism: `SEED = 42` and `N_JOBS = 4` (`src/config.py`); keep thread counts fixed across the three reproducibility runs. Python 3.13, `pandas<3`.

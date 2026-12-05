@@ -210,7 +210,8 @@ def cross_validate_specs(X: pd.DataFrame, y_adhd, y_sex, folds: pd.Series, spec_
         if verbose:
             print(f"  fold {k}: ADHD F1 {m['f1_adhd']:.3f}  Sex F1 {m['f1_sex']:.3f}  "
                   f"score {m['score']:.3f}  ({m['fit_seconds']:.0f} s)", flush=True)
-    return fold_rows, pd.concat(oof_parts, ignore_index=True)
+    oof = pd.concat(oof_parts, ignore_index=True).sort_values(ID_COL, ignore_index=True)
+    return fold_rows, oof
 
 
 @dataclass
