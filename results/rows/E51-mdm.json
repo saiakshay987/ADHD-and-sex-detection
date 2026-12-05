@@ -1,0 +1,143 @@
+{
+  "exp_id": "E51-mdm",
+  "owner": "C",
+  "focus": "both",
+  "description": "Both targets: Riemannian MDM on shrunk matrices (a=0.2), connectome only; reduction: log-Euclidean class means with Riemannian distance (Riemannian class means ~90 s per fit)",
+  "specs": {
+    "adhd": {
+      "name": "mdm-logeuclid-a0.2-adhd",
+      "blocks": [
+        "edges_raw"
+      ],
+      "notes": "MDM, logeuclid class means, Riemannian distance, shrinkage 0.2"
+    },
+    "sex": {
+      "name": "mdm-logeuclid-a0.2-sex",
+      "blocks": [
+        "edges_raw"
+      ],
+      "notes": "MDM, logeuclid class means, Riemannian distance, shrinkage 0.2"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 587.1
+  },
+  "git": {
+    "commit": "7f371eea22c5c2727de0693b8765b1d967bc217a",
+    "dirty": true
+  },
+  "timestamp": "2026-12-06T03:34:22+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8501228501228502,
+      "f1_sex": 0.7076923076923077,
+      "score": 0.778907578907579,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.634020618556701,
+      "brier_adhd": 0.23693865333539457,
+      "brier_sex": 0.18284679535671378,
+      "t_adhd": 0.2,
+      "t_sex": 0.31,
+      "fit_seconds": 116.66242408752441
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8415841584158416,
+      "f1_sex": 0.711864406779661,
+      "score": 0.7767242825977513,
+      "acc_adhd": 0.6752577319587629,
+      "acc_sex": 0.6855670103092784,
+      "brier_adhd": 0.24951423057968777,
+      "brier_sex": 0.18187327337365777,
+      "t_adhd": 0.21,
+      "t_sex": 0.35,
+      "fit_seconds": 116.62979316711426
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.835,
+      "f1_sex": 0.6666666666666666,
+      "score": 0.7508333333333332,
+      "acc_adhd": 0.6649484536082474,
+      "acc_sex": 0.5824742268041238,
+      "brier_adhd": 0.270549951294442,
+      "brier_sex": 0.1871956695627994,
+      "t_adhd": 0.21,
+      "t_sex": 0.33,
+      "fit_seconds": 118.16677451133728
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8522167487684729,
+      "f1_sex": 0.6920152091254753,
+      "score": 0.772115978946974,
+      "acc_adhd": 0.6907216494845361,
+      "acc_sex": 0.6134020618556701,
+      "brier_adhd": 0.23717451644439988,
+      "brier_sex": 0.1752268221634936,
+      "t_adhd": 0.21,
+      "t_sex": 0.28,
+      "fit_seconds": 117.42345428466797
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.830379746835443,
+      "f1_sex": 0.6615969581749049,
+      "score": 0.745988352505174,
+      "acc_adhd": 0.6649484536082474,
+      "acc_sex": 0.5721649484536082,
+      "brier_adhd": 0.24227743294020407,
+      "brier_sex": 0.1884968756285344,
+      "t_adhd": 0.28,
+      "t_sex": 0.29,
+      "fit_seconds": 116.59045886993408
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8418607008285214,
+    "f1_sex": 0.6879671096878031,
+    "score": 0.7649139052581624,
+    "acc_adhd": 0.6762886597938145,
+    "acc_sex": 0.6175257731958762,
+    "brier_adhd": 0.24729095691882566,
+    "brier_sex": 0.1831278872170398,
+    "t_adhd": 0.22199999999999998,
+    "t_sex": 0.312,
+    "fit_seconds": 117.0945809841156
+  },
+  "sd": {
+    "f1_adhd": 0.009413671388624341,
+    "f1_sex": 0.023052359517957175,
+    "score": 0.01535917342555709,
+    "acc_adhd": 0.01175438582576432,
+    "acc_sex": 0.0452904796628635,
+    "brier_adhd": 0.013969357046553438,
+    "brier_sex": 0.005230984307125022,
+    "t_adhd": 0.03271085446759227,
+    "t_sex": 0.028635642126552698,
+    "fit_seconds": 0.6918603565285625
+  }
+}
