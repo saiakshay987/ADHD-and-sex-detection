@@ -13,6 +13,8 @@ if __name__ == "__main__":
     run_sex("PPF-ica", "Sex: metadata + FastICA-50 of Fisher-z edges (fitted per fold) -> logistic regression",
             conn_spec("sex", "ica", "lr", n_components=50))
     run_sex("PPF-nmf", "Sex: metadata + NMF-50 of raw edges shifted by +1 (fitted per fold) -> logistic "
-            "regression", conn_spec("sex", "nmf", "lr", n_components=50))
+            "regression; reduction: NMF max_iter=100 (500 took ~120 s per fit, ~50 min per row)",
+            conn_spec("sex", "nmf", "lr", n_components=50, nmf_max_iter=100))
     run_sex("PPF-boruta", "Sex: metadata + Boruta-confirmed Fisher-z edges (after top-1000 ANOVA F filter, "
-            "RF depth 5) -> logistic regression", conn_spec("sex", "boruta", "lr", prefilter_k=1000))
+            "RF depth 5) -> logistic regression; reduction: Boruta max_iter=20 (100 took ~250 s per fit, "
+            "~1.7 h per row)", conn_spec("sex", "boruta", "lr", prefilter_k=1000, boruta_max_iter=20))

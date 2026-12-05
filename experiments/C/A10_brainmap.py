@@ -34,7 +34,7 @@ K = 7
 def config(exp_id):
     cfg = dict(P1_CONFIGS)
     cfg.update(tangent_extra_configs(best_alpha()))
-    cfg.update({"E27-enet": ("enet", "lr", {"l1_C": 0.1, "l1_ratio": 0.5})})
+    cfg.update({"E27-enet": ("enet", "lr", {"l1_C": 0.1, "l1_ratio": 0.5, "prefilter_k": 5000})})
     return cfg[exp_id]
 
 

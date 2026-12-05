@@ -20,7 +20,7 @@ netsum     edges_raw -> NetworkSummary('cluster', n_networks=7) (KMeans fitted p
 graph      graph_metrics (cached)
 netgraph   netsum on edges_raw + graph_metrics, side by side
 pls        edges_fisherz -> PLSTransformer(n_components=20)
-enet       edges_fisherz -> StandardScaler -> elastic-net SelectFromModel(l1_C=0.1, l1_ratio=0.5)
+enet       edges_fisherz -> [SelectKBest(prefilter_k)] -> StandardScaler -> elastic-net SelectFromModel(l1_C=0.1, l1_ratio=0.5)
 combat     edges_fisherz + scan location + age -> FoldSafeComBat (site batch, age covariate)
 confreg    edges_fisherz + scan location + age -> ConfoundRegressor (age + site dummies)
 eigen      eigen_spectrum (cached)
@@ -85,14 +85,14 @@ REPS = {
     "graph": ("graph_metrics", {}),
     "netgraph": (("edges_raw", "graph_metrics"), {"n_networks": 7}),
     "pls": ("edges_fisherz", {"n_components": 20}),
-    "enet": ("edges_fisherz", {"l1_C": 0.1, "l1_ratio": 0.5}),
+    "enet": ("edges_fisherz", {"l1_C": 0.1, "l1_ratio": 0.5, "prefilter_k": None}),
     "combat": ("edges_fisherz", {"then": None}),
     "confreg": ("edges_fisherz", {"then": None}),
     "eigen": ("eigen_spectrum", {}),
     "partial": ("partial_corr_edges", {"then": None}),
     "ica": ("edges_fisherz", {"n_components": 50}),
-    "nmf": ("edges_raw", {"n_components": 50}),
-    "boruta": ("edges_fisherz", {"prefilter_k": 1000}),
+    "nmf": ("edges_raw", {"n_components": 50, "nmf_max_iter": 500}),
+    "boruta": ("edges_fisherz", {"prefilter_k": 1000, "boruta_max_iter": 100}),
     "subjz": ("edges_subject_z", {"then": None}),
     "meanreg": ("edges_meanreg", {"then": None}),
 }
@@ -181,7 +181,8 @@ def _conn_steps(rep: str, p: dict) -> list:
     if rep == "pls":
         return [("pls", PLSTransformer(p["n_components"]))]
     if rep == "enet":
-        return [("scale0", StandardScaler()),
+        pre = [("prefilter", make_kbest(p["prefilter_k"]))] if p.get("prefilter_k") else []
+        return pre + [("scale0", StandardScaler()),
                 ("enet", make_l1_selector("elasticnet", C=p["l1_C"], l1_ratio=p["l1_ratio"],
                                           max_iter=p.get("l1_max_iter", 200)))]
     if rep == "combat":
@@ -191,9 +192,9 @@ def _conn_steps(rep: str, p: dict) -> list:
     if rep == "ica":
         return [("vt", VarianceThreshold()), ("ica", make_ica(p["n_components"]))]
     if rep == "nmf":
-        return [("nmf", NMFTransformer(p["n_components"], shift=1.0))]
+        return [("nmf", NMFTransformer(p["n_components"], shift=1.0, max_iter=p["nmf_max_iter"]))]
     if rep == "boruta":
-        return [("kbest", make_kbest(p["prefilter_k"])), ("boruta", BorutaSelector())]
+        return [("kbest", make_kbest(p["prefilter_k"])), ("boruta", BorutaSelector(max_iter=p["boruta_max_iter"]))]
     if rep in ("partial", "subjz", "meanreg"):
         return _then_steps(p["then"], p)
     raise ValueError(f"unknown rep {rep!r}; choose from {sorted(REPS)}")
@@ -290,15 +291,42 @@ def conn_spec(target: str, rep: str, model: str, with_meta: bool = True, **param
 # --------------------------------------------------------------------------------------
 # Hand-off (Person C). Updated as Phase 1 results come in; see results/C_phase1_summary.md.
 # --------------------------------------------------------------------------------------
-BEST_SEX_EXP_ID: str | None = None
-BEST_CONN_EXP_IDS: dict[str, str | None] = {"adhd": None, "sex": None}
+#: Row behind best_sex_spec(): metadata + tangent space (a=0.2) -> LR C=0.01, 2x weights, nested threshold.
+BEST_SEX_EXP_ID = "E14-best-lr-C0.01"
+#: Rows behind best_connectome_spec(target) (connectome only, no metadata).
+BEST_CONN_EXP_IDS = {"adhd": "CONN-tangent-adhd", "sex": "CONN-tangent-sex"}
+
+#: (rep, model, params) of each hand-off row, rebuilt with conn_spec.
+_TANGENT_BEST = ("tangent", "lr", {"shrinkage": 0.2, "C": 0.01})
 
 
 def best_sex_spec() -> ModelSpec:
-    """[C] The best Sex_F model (metadata and/or connectome), as a ModelSpec."""
-    raise NotImplementedError("C has not delivered this yet")
+    """[C] The best Sex_F model: metadata + tangent-space connectome -> logistic regression.
+
+    Row E14-best-lr-C0.01: Sex F1 0.747 +/- 0.021 (5 folds, sample_weight='2x', threshold='nested'),
+    project score 0.810 +/- 0.012 with the reference ADHD model. Pipeline: BlockSelector(meta_clean,
+    edges_raw) -> ColumnTransformer(make_meta_pipeline('linear') | TangentSpaceTransformer(shrinkage
+    0.2, Riemannian reference mean from the training fold, log-Euclidean start + 3 iterations) ->
+    StandardScaler) -> LogisticRegression(C=0.01). Shrinkage 0.2 was the best of 0.05/0.1/0.2
+    (E14-a*, C=1: 0.708 / 0.713 / 0.725); C=0.01 beat C=1 (0.725) and C=0.1 (0.741).
+    Expect about 30-60 s per fit (the Riemannian mean on 200x200 matrices).
+    """
+    rep, model, params = _TANGENT_BEST
+    return conn_spec("sex", rep, model, with_meta=True, **params)
 
 
 def best_connectome_spec(target: str) -> ModelSpec:
-    """[C] The best connectome-based model for ``target`` ('adhd' or 'sex'), as a ModelSpec."""
-    raise NotImplementedError("C has not delivered this yet")
+    """[C] The best connectome-only model (no metadata) for ``target`` ('adhd' or 'sex').
+
+    Both targets: tangent space (shrinkage 0.2) -> StandardScaler -> LogisticRegression(C=0.01),
+    the configuration of E14-best-lr-C0.01 without the metadata branch.
+    - 'sex': row CONN-tangent-sex, Sex F1 0.742 +/- 0.028 (PCA-100 + LR, CONN-pca-sex: 0.668 +/- 0.014).
+    - 'adhd': row CONN-tangent-adhd, ADHD F1 0.850 +/- 0.002, accuracy 0.686 = the ADHD prevalence:
+      the nested thresholds (0.20-0.28) label almost every child ADHD, so the connectome alone carries
+      little ADHD signal (CONN-pca-adhd is the same, 0.850 +/- 0.001). Useful for ablations/ensembles,
+      not as a stand-alone ADHD model.
+    """
+    if target not in TARGETS:
+        raise ValueError("target must be 'adhd' or 'sex'")
+    rep, model, params = _TANGENT_BEST
+    return conn_spec(target, rep, model, with_meta=False, **params)

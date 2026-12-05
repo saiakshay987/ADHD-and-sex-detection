@@ -10,5 +10,6 @@ if __name__ == "__main__":
                 "logistic regression", conn_spec("sex", "pls", "lr", n_components=n))
     it = int(os.environ.get("ENET_MAX_ITER", 200))
     run_sex("E27-enet", f"Sex: metadata + Fisher-z edges kept by an elastic-net LR selector (saga, C=0.1, "
-            f"l1_ratio=0.5, balanced, max_iter={it}) -> logistic regression",
-            conn_spec("sex", "enet", "lr", l1_C=0.1, l1_ratio=0.5, l1_max_iter=it))
+            f"l1_ratio=0.5, balanced, max_iter={it}) -> logistic regression; reduction: selector run on the "
+            "top-5000 ANOVA-F edges of the training fold (all 19,900 edges ~100 s per fit, >40 min per row)",
+            conn_spec("sex", "enet", "lr", l1_C=0.1, l1_ratio=0.5, l1_max_iter=it, prefilter_k=5000))

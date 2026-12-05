@@ -252,8 +252,9 @@ class TangentSpaceTransformer(BaseEstimator, TransformerMixin):
 
     Speed option (metric='riemann' only): ``mean_init='logeuclid'`` starts the Riemannian-mean
     iteration from the closed-form log-Euclidean mean and ``mean_maxiter`` caps the iterations.
-    On the training folds 5 iterations from that start land within Riemannian distance ~0.004 of
-    the fully converged mean (a child is typically ~14 from it) at about half the cost. The
+    On a training fold, 3 / 5 iterations from that start land within Riemannian distance ~0.08 /
+    ~0.004 of the fully converged mean (a child is typically ~14 from it) at about 1/3 / 1/2 of
+    the cost; conn_spec uses 3. The
     defaults (None) keep pyriemann's own estimate (Euclidean start, up to 50 iterations).
     """
 

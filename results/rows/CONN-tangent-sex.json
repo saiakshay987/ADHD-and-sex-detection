@@ -1,0 +1,143 @@
+{
+  "exp_id": "CONN-tangent-sex",
+  "owner": "C",
+  "focus": "sex",
+  "description": "Sex connectome only: tangent -> lr {\"shrinkage\": 0.2, \"C\": 0.01} (config of E14-best-lr-C0.01), no metadata",
+  "specs": {
+    "adhd": {
+      "name": "ref-lgbm-meta-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "LightGBM defaults on meta_clean, make_meta_pipeline(kind='tree'), native NaN"
+    },
+    "sex": {
+      "name": "lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-conn-sex",
+      "blocks": [
+        "edges_raw"
+      ],
+      "notes": "tangent (edges_raw) {'shrinkage': 0.2, 'mean_maxiter': 3} -> lr {'C': 0.01}; all fitted steps inside the pipeline"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 101.8
+  },
+  "git": {
+    "commit": "a5172cb6f2caab707ad7d94842b36cfdfccf947d",
+    "dirty": true
+  },
+  "timestamp": "2026-12-06T03:10:54+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8695652173913043,
+      "f1_sex": 0.7354260089686099,
+      "score": 0.8024956131799571,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.7474226804123711,
+      "brier_adhd": 0.15925310808625415,
+      "brier_sex": 0.15836264534818423,
+      "t_adhd": 0.34,
+      "t_sex": 0.21,
+      "fit_seconds": 19.828073740005493
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8804347826086957,
+      "f1_sex": 0.7889908256880734,
+      "score": 0.8347128041483846,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.788659793814433,
+      "brier_adhd": 0.1920275985575848,
+      "brier_sex": 0.16546185266660515,
+      "t_adhd": 0.23,
+      "t_sex": 0.23,
+      "fit_seconds": 19.48917269706726
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8780487804878049,
+      "f1_sex": 0.721030042918455,
+      "score": 0.7995394117031299,
+      "acc_adhd": 0.7835051546391752,
+      "acc_sex": 0.7061855670103093,
+      "brier_adhd": 0.18658456584401314,
+      "brier_sex": 0.15225555533218274,
+      "t_adhd": 0.26,
+      "t_sex": 0.2,
+      "fit_seconds": 20.208275318145752
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8631578947368421,
+      "f1_sex": 0.7417840375586855,
+      "score": 0.8024709661477638,
+      "acc_adhd": 0.7422680412371134,
+      "acc_sex": 0.7783505154639175,
+      "brier_adhd": 0.17285442406980803,
+      "brier_sex": 0.15092957633928836,
+      "t_adhd": 0.23,
+      "t_sex": 0.2,
+      "fit_seconds": 20.082911729812622
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8767123287671232,
+      "f1_sex": 0.723404255319149,
+      "score": 0.800058292043136,
+      "acc_adhd": 0.788659793814433,
+      "acc_sex": 0.7061855670103093,
+      "brier_adhd": 0.16724885920051302,
+      "brier_sex": 0.1707228359790911,
+      "t_adhd": 0.29,
+      "t_sex": 0.2,
+      "fit_seconds": 20.643754959106445
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8735838007983541,
+    "f1_sex": 0.7421270340905946,
+    "score": 0.8078554174444743,
+    "acc_adhd": 0.7742268041237114,
+    "acc_sex": 0.7453608247422681,
+    "brier_adhd": 0.17559371115163463,
+    "brier_sex": 0.15954649313307032,
+    "t_adhd": 0.27,
+    "t_sex": 0.20800000000000002,
+    "fit_seconds": 20.050437688827515
+  },
+  "sd": {
+    "f1_adhd": 0.0070976794173711775,
+    "f1_sex": 0.02755386465017264,
+    "score": 0.015074731789473288,
+    "acc_adhd": 0.01836961822804685,
+    "acc_sex": 0.03884833748745723,
+    "brier_adhd": 0.013555691595078696,
+    "brier_sex": 0.008495773102666027,
+    "t_adhd": 0.04636809247747852,
+    "t_sex": 0.013038404810405297,
+    "fit_seconds": 0.43082965905602005
+  }
+}
