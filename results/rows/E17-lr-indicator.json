@@ -1,0 +1,143 @@
+{
+  "exp_id": "E17-lr-indicator",
+  "owner": "A",
+  "focus": "both",
+  "description": "Logistic regression, metadata, median imputation + missing indicators; 2x weights, nested thresholds, both targets",
+  "specs": {
+    "adhd": {
+      "name": "meta-lr-indicator-onehot-standard-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "lr on meta_clean: impute=indicator, encode=onehot, scale=standard, site columns kept"
+    },
+    "sex": {
+      "name": "meta-lr-indicator-onehot-standard-sex",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "lr on meta_clean: impute=indicator, encode=onehot, scale=standard, site columns kept"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 6.5
+  },
+  "git": {
+    "commit": "2200055fe61b52f237bacf650ed155f386d653c5",
+    "dirty": false
+  },
+  "timestamp": "2026-12-06T01:19:18+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8912466843501327,
+      "f1_sex": 0.6299694189602446,
+      "score": 0.7606080516551886,
+      "acc_adhd": 0.7938144329896907,
+      "acc_sex": 0.38144329896907214,
+      "brier_adhd": 0.13393438407788488,
+      "brier_sex": 0.2326087712383837,
+      "t_adhd": 0.36,
+      "t_sex": 0.2,
+      "fit_seconds": 1.0876719951629639
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8972972972972973,
+      "f1_sex": 0.6322188449848024,
+      "score": 0.7647580711410499,
+      "acc_adhd": 0.8092783505154639,
+      "acc_sex": 0.38144329896907214,
+      "brier_adhd": 0.14590344793758456,
+      "brier_sex": 0.24722676223491322,
+      "t_adhd": 0.38,
+      "t_sex": 0.21,
+      "fit_seconds": 1.1059300899505615
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8571428571428571,
+      "f1_sex": 0.6518987341772152,
+      "score": 0.7545207956600362,
+      "acc_adhd": 0.7525773195876289,
+      "acc_sex": 0.4381443298969072,
+      "brier_adhd": 0.1660068674978988,
+      "brier_sex": 0.22077191323071998,
+      "t_adhd": 0.42,
+      "t_sex": 0.22,
+      "fit_seconds": 1.4286069869995117
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8772845953002611,
+      "f1_sex": 0.6246056782334385,
+      "score": 0.7509451367668498,
+      "acc_adhd": 0.7628865979381443,
+      "acc_sex": 0.4020618556701031,
+      "brier_adhd": 0.14826183858042372,
+      "brier_sex": 0.22921766316188985,
+      "t_adhd": 0.36,
+      "t_sex": 0.21,
+      "fit_seconds": 1.417790412902832
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8812664907651715,
+      "f1_sex": 0.6309148264984227,
+      "score": 0.756090658631797,
+      "acc_adhd": 0.7731958762886598,
+      "acc_sex": 0.4072164948453608,
+      "brier_adhd": 0.13716432729150227,
+      "brier_sex": 0.24288758943969518,
+      "t_adhd": 0.24,
+      "t_sex": 0.2,
+      "fit_seconds": 1.4122953414916992
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8808475849711439,
+    "f1_sex": 0.6339215005708247,
+    "score": 0.7573845427709844,
+    "acc_adhd": 0.7783505154639175,
+    "acc_sex": 0.4020618556701031,
+    "brier_adhd": 0.14625417307705885,
+    "brier_sex": 0.23454253986112036,
+    "t_adhd": 0.352,
+    "t_sex": 0.20800000000000002,
+    "fit_seconds": 1.2904589653015137
+  },
+  "sd": {
+    "f1_adhd": 0.01543954988316961,
+    "f1_sex": 0.010458531780793057,
+    "score": 0.005387510174419479,
+    "acc_adhd": 0.02305224719071949,
+    "acc_sex": 0.023338621490044897,
+    "brier_adhd": 0.01253719628913609,
+    "brier_sex": 0.010633123723051472,
+    "t_adhd": 0.06723094525588644,
+    "t_sex": 0.00836660026534075,
+    "fit_seconds": 0.17699981434081685
+  }
+}

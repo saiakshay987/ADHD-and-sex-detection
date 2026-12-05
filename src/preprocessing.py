@@ -452,12 +452,16 @@ def meta_spec(target: str, model: str = "lr", impute: str | None = None, encode:
     def make():
         pre = make_meta_pipeline(kind=kind, impute=impute, encode=_ENCODE_TO_MAKE[encode], scale=scale,
                                  drop_site=drop_site)
+        steps = [("blocks", BlockSelector(META_BLOCKS)), ("meta", pre)]
+        if model == "lr" and encode == "ordinal":
+            # a level unseen in the training rows is encoded as NaN; LogisticRegression cannot take it
+            steps.append(("post_impute", SimpleImputer(strategy="median").set_output(transform="pandas")))
         if model == "lr":
             est = LogisticRegression(max_iter=5000, random_state=SEED)
         else:
             est = LGBMClassifier(random_state=SEED, n_jobs=N_JOBS, deterministic=True,
                                  force_row_wise=True, verbose=-1)
-        return Pipeline([("blocks", BlockSelector(META_BLOCKS)), ("meta", pre), ("model", est)])
+        return Pipeline(steps + [("model", est)])
 
     notes = (f"{model} on meta_clean: impute={impute}, encode={encode}, scale={scale}, "
              f"site columns {'dropped' if drop_site else 'kept'}")

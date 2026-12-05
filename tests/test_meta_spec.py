@@ -86,13 +86,22 @@ def test_drop_site_removes_site_columns():
     assert "Basic_Demos_Study_Site" in list(est2.named_steps["meta"].get_feature_names_out())
 
 
-def test_unseen_site_level_does_not_crash():
+@pytest.mark.parametrize("model", ["lr", "lgbm"])
+@pytest.mark.parametrize("encode", META_ENCODE)
+def test_unseen_levels_do_not_crash(model, encode):
+    """Study site 5 and a race code never seen in training must not break any encoder."""
     X, y = synth_meta()
+    Xtr = X.copy()
+    Xtr["meta_clean__PreInt_Demos_Fam_Child_Race"] = Xtr["meta_clean__PreInt_Demos_Fam_Child_Race"].clip(upper=8)
     Xte = X.iloc[:20].copy()
     Xte["meta_clean__Basic_Demos_Study_Site"] = 5.0
-    for model in ("lr", "lgbm"):
-        est = meta_spec("adhd", model).fresh().fit(X, y)
-        assert np.isfinite(est.predict_proba(Xte)[:, 1]).all()
+    Xte["meta_clean__PreInt_Demos_Fam_Child_Race"] = 11.0
+    try:
+        spec = meta_spec("adhd", model, None, encode)
+    except ValueError:
+        pytest.skip("invalid combination")
+    est = spec.fresh().fit(Xtr, y)
+    assert np.isfinite(est.predict_proba(Xte)[:, 1]).all()
 
 
 def test_recommended_meta_spec_matches_dict():
