@@ -307,14 +307,39 @@ def suggest_params(trial, model: str) -> dict:
 
 
 # --------------------------------------------------------------------------------------
-# Hand-off stubs (Person A). Replace the bodies; keep the names and signatures.
-# Each returns a src.spec.ModelSpec (see docs/TEAM.md).
+# Hand-off to A and C: the best metadata-only models
 # --------------------------------------------------------------------------------------
+#: Rows that justify the choices below (Table 1 ids in results/rows/).
+BEST_ADHD_EXP_ID = "E23-et"
+BEST_META_SEX_EXP_ID = "E22-lr_en"
+
+#: Optuna parameters from the single all-train-dev search (results/B_params_et.json): 30 trials, TPESampler(seed=42),
+#: inner 3-fold CV, weighted F1 of the target at its best threshold. Baked in so the spec needs no file.
+_BEST_ET_PARAMS = {  # ADHD only; the sex model uses default elastic net
+    "adhd": {"n_estimators": 300, "max_depth": 5, "min_samples_leaf": 20, "max_features": 0.3231025526244519},
+}
+
+
 def best_adhd_spec() -> ModelSpec:
-    """[B] The best ADHD model on its best feature set, as a ModelSpec."""
-    raise NotImplementedError("B has not delivered this yet")
+    """[B] The best ADHD model on its best feature set, as a ModelSpec.
+
+    ExtraTrees (Optuna-tuned) on the base metadata block (``meta_clean``, tree preprocessing with ordinal-coded
+    categoricals and native NaN), no class weights. Justified by row ``BEST_ADHD_EXP_ID`` (E23-et).
+    Use it with ``sample_weight='2x'`` and ``threshold='nested'`` (the fitted probabilities are not calibrated for
+    0.5; the nested threshold is about 0.45). Metadata features only: the connectome is not used.
+    """
+    return meta_model_spec("adhd", "et", **_BEST_ET_PARAMS["adhd"])
 
 
 def best_meta_sex_spec() -> ModelSpec:
-    """[B] The best metadata-only Sex_F model, as a ModelSpec."""
-    raise NotImplementedError("B has not delivered this yet")
+    """[B] The best metadata-only Sex_F model, as a ModelSpec.
+
+    Elastic-net logistic regression (defaults: C=1, l1_ratio=0.5, saga) on the base metadata block with linear
+    preprocessing (median impute, one-hot, standard scaling), no class weights. Justified by row
+    ``BEST_META_SEX_EXP_ID`` (E22-lr_en): Sex F1 0.637 +- 0.012, the same as tuned ExtraTrees (E23-et, 0.638 +- 0.004)
+    within noise, but with a clearly better ranking of girls versus boys (pooled out-of-fold AUC 0.64 versus 0.57;
+    the tuned trees predict 'female' for 97% of children). Use it with ``sample_weight='2x'`` and
+    ``threshold='nested'`` (nested threshold about 0.4). Metadata carries little sex signal (AUC 0.64), so expect the
+    connectome models to do the real work for this target.
+    """
+    return meta_model_spec("sex", "lr_en")
