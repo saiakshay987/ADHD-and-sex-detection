@@ -87,7 +87,7 @@ def plot_per_fold(exp_ids: Sequence[str] | None = None, path=None):
     ax.set_xticks(range(5))
     ax.set_xlabel("Cross-validation fold", color=INK2, fontsize=9)
     ax.set_ylabel("Project score", color=INK2, fontsize=9)
-    ax.legend(frameon=False, fontsize=7, ncol=2 if len(rows) > 6 else 1, labelcolor=INK2)
+    ax.legend(frameon=False, fontsize=7, labelcolor=INK2, loc="center left", bbox_to_anchor=(1.01, 0.5))
     _save(fig, path)
     return fig
 
