@@ -8,6 +8,7 @@ from src.cv import run_cv
 from src.preprocessing import meta_spec
 
 warnings.filterwarnings("ignore", category=UserWarning)
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 
 def meta_row(exp_id: str, description: str, *, model: str, impute=None, encode=None, scale=None,
