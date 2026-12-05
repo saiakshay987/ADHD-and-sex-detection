@@ -39,11 +39,10 @@ from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC, LinearSVC
 
 from src.config import N_JOBS, SEED
-from src.data import VALID_CODES
+from src.data import NOMINAL_COLS, NUMERIC_COLS, VALID_CODES
 from src.features import BlockSelector
 from src.features_meta import (AGE_BIN_LABELS, RATIO_FEATURES, AgeBinner, AgeNormalizer,
                                HandednessCategorizer, RatioFeatures, SDQCleaner)
-from src.data import NOMINAL_COLS, NUMERIC_COLS
 from src.preprocessing import make_meta_pipeline
 from src.spec import ModelSpec
 
@@ -237,6 +236,74 @@ def meta_model_spec(target: str, model: str, features: str = "base", class_weigh
     note = (f"{model} on meta_clean, features={features}, class_weight={class_weight}"
             + (f", params={params}" if params else ""))
     return ModelSpec(name=name, blocks=list(META_BLOCKS), make=make, notes=note)
+
+
+def custom_meta_spec(name: str, make_estimator: Callable, kind: str = "linear", encode: str | None = None,
+                     features: str = "base", make_sampler: Callable | None = None, notes: str = "") -> ModelSpec:
+    """ModelSpec for any estimator on the metadata, optionally with a resampling step (imblearn Pipeline).
+
+    make_estimator / make_sampler are zero-argument factories (fresh objects on every call). The sampler runs
+    only when the pipeline is fitted, so validation rows are never resampled. imblearn pipelines cannot take
+    row weights: use sample_weight='none' with them.
+    """
+    parts = parse_features(features)
+
+    def make():
+        steps = [("blocks", BlockSelector(META_BLOCKS)), *_feature_steps(parts),
+                 ("meta", _meta_transformer(kind, encode, parts))]
+        if make_sampler is not None:
+            from imblearn.pipeline import Pipeline as ImbPipeline
+            return ImbPipeline(steps + [("sampler", make_sampler()), ("model", make_estimator())])
+        return Pipeline(steps + [("model", make_estimator())])
+
+    return ModelSpec(name, list(META_BLOCKS), make, notes=notes)
+
+
+# --------------------------------------------------------------------------------------
+# Optuna search spaces (E23)
+# --------------------------------------------------------------------------------------
+def suggest_params(trial, model: str) -> dict:
+    """Hyper-parameters for ``model`` from an Optuna trial. Tree-ensemble sizes are kept small so that
+    nested tuning (30 trials x 3 inner folds in every outer fold) stays affordable."""
+    if model == "lr_l2":
+        return {"C": trial.suggest_float("C", 1e-3, 10.0, log=True)}
+    if model == "lr_l1":
+        return {"C": trial.suggest_float("C", 1e-3, 10.0, log=True)}
+    if model == "lr_en":
+        return {"C": trial.suggest_float("C", 1e-3, 10.0, log=True),
+                "l1_ratio": trial.suggest_float("l1_ratio", 0.05, 0.95)}
+    if model == "linsvm":
+        return {"C": trial.suggest_float("C", 1e-3, 10.0, log=True)}
+    if model == "rbfsvm":
+        return {"C": trial.suggest_float("C", 1e-2, 30.0, log=True),
+                "gamma": trial.suggest_float("gamma", 1e-4, 1e-1, log=True)}
+    if model in ("rf", "et"):
+        depth = trial.suggest_int("max_depth", 2, 14)
+        return {"n_estimators": 300, "max_depth": depth,
+                "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 20),
+                "max_features": trial.suggest_float("max_features", 0.2, 1.0)}
+    if model == "xgb":
+        return {"n_estimators": trial.suggest_int("n_estimators", 50, 300, step=50),
+                "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.2, log=True),
+                "max_depth": trial.suggest_int("max_depth", 2, 6),
+                "min_child_weight": trial.suggest_float("min_child_weight", 1.0, 10.0),
+                "subsample": trial.suggest_float("subsample", 0.5, 1.0),
+                "colsample_bytree": trial.suggest_float("colsample_bytree", 0.4, 1.0),
+                "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True)}
+    if model == "lgbm":
+        return {"n_estimators": trial.suggest_int("n_estimators", 50, 300, step=50),
+                "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.2, log=True),
+                "num_leaves": trial.suggest_int("num_leaves", 4, 24),
+                "min_child_samples": trial.suggest_int("min_child_samples", 5, 40),
+                "subsample": trial.suggest_float("subsample", 0.5, 1.0), "subsample_freq": 1,
+                "colsample_bytree": trial.suggest_float("colsample_bytree", 0.4, 1.0),
+                "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True)}
+    if model == "catboost":
+        return {"iterations": trial.suggest_int("iterations", 100, 300, step=50),
+                "depth": trial.suggest_int("depth", 3, 6),
+                "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.2, log=True),
+                "l2_leaf_reg": trial.suggest_float("l2_leaf_reg", 1.0, 20.0, log=True)}
+    raise ValueError(f"no search space for {model!r}")
 
 
 # --------------------------------------------------------------------------------------

@@ -44,3 +44,22 @@ def show(ids: list[str], keys=("f1_adhd", "f1_sex", "score")) -> None:
         r = row(e)
         print(f"{e:16s} " + "  ".join(f"{k} {r['mean'][k]:.3f}±{r['sd'][k]:.3f}" for k in keys)
               + f"   t_adhd={r['mean']['t_adhd']:.2f}")
+
+
+def best_family_row(prefixes=("E22-", "E23-")) -> str:
+    """exp_id of the single-family row (E22-* / E23-*) with the highest mean ADHD F1."""
+    rows = [r for r in results.load_rows() if r["exp_id"].startswith(tuple(prefixes))]
+    return max(rows, key=lambda r: r["mean"]["f1_adhd"])["exp_id"]
+
+
+def spec_for_row(exp_id: str, target: str = "adhd"):
+    """ModelSpec of an E22-<family> (defaults) or E23-<family> (tuned: params from results/B_params_<family>.json)."""
+    import json
+    from src.models_adhd import meta_model_spec
+    kind, fam = exp_id.split("-", 1)
+    if kind == "E22":
+        return meta_model_spec(target, fam)
+    if kind == "E23":
+        params = json.loads((RESULTS_DIR / f"B_params_{fam}.json").read_text())[target]
+        return meta_model_spec(target, fam, **params)
+    raise ValueError(exp_id)

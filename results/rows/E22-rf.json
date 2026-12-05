@@ -1,0 +1,143 @@
+{
+  "exp_id": "E22-rf",
+  "owner": "B",
+  "focus": "both",
+  "description": "Model zoo: rf on metadata, both targets (2x weights, nested threshold)",
+  "specs": {
+    "adhd": {
+      "name": "adhd-rf-base",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "rf on meta_clean, features=base, class_weight=None"
+    },
+    "sex": {
+      "name": "sex-rf-base",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "rf on meta_clean, features=base, class_weight=None"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 98.0
+  },
+  "git": {
+    "commit": "5dd4ab0caa5339b85ffff8b054ac3e6e3be50f43",
+    "dirty": true
+  },
+  "timestamp": "2026-12-06T01:30:14+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8638743455497382,
+      "f1_sex": 0.6350148367952523,
+      "score": 0.7494445911724952,
+      "acc_adhd": 0.7422680412371134,
+      "acc_sex": 0.36597938144329895,
+      "brier_adhd": 0.13923756259746772,
+      "brier_sex": 0.2249031066627867,
+      "t_adhd": 0.33,
+      "t_sex": 0.2,
+      "fit_seconds": 19.498769998550415
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8859416445623343,
+      "f1_sex": 0.6246246246246246,
+      "score": 0.7552831345934794,
+      "acc_adhd": 0.7835051546391752,
+      "acc_sex": 0.36082474226804123,
+      "brier_adhd": 0.15063575829317122,
+      "brier_sex": 0.2221974849649582,
+      "t_adhd": 0.35,
+      "t_sex": 0.2,
+      "fit_seconds": 19.553996562957764
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8555555555555555,
+      "f1_sex": 0.6283987915407855,
+      "score": 0.7419771735481705,
+      "acc_adhd": 0.7577319587628866,
+      "acc_sex": 0.3711340206185567,
+      "brier_adhd": 0.15965397830161013,
+      "brier_sex": 0.20942590495648297,
+      "t_adhd": 0.47,
+      "t_sex": 0.2,
+      "fit_seconds": 19.76510238647461
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8733850129198967,
+      "f1_sex": 0.6415094339622641,
+      "score": 0.7574472234410804,
+      "acc_adhd": 0.7525773195876289,
+      "acc_sex": 0.422680412371134,
+      "brier_adhd": 0.14926204698198445,
+      "brier_sex": 0.2101314457179712,
+      "t_adhd": 0.38,
+      "t_sex": 0.23,
+      "fit_seconds": 19.68233060836792
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8764705882352941,
+      "f1_sex": 0.6196319018404908,
+      "score": 0.7480512450378924,
+      "acc_adhd": 0.8144329896907216,
+      "acc_sex": 0.37628865979381443,
+      "brier_adhd": 0.13379968041902462,
+      "brier_sex": 0.2251041654204791,
+      "t_adhd": 0.54,
+      "t_sex": 0.22,
+      "fit_seconds": 19.3821861743927
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8710454293645636,
+    "f1_sex": 0.6298359177526834,
+    "score": 0.7504406735586235,
+    "acc_adhd": 0.7701030927835051,
+    "acc_sex": 0.3793814432989691,
+    "brier_adhd": 0.14651780531865163,
+    "brier_sex": 0.21835242154453566,
+    "t_adhd": 0.414,
+    "t_sex": 0.21000000000000002,
+    "fit_seconds": 19.576477146148683
+  },
+  "sd": {
+    "f1_adhd": 0.011706449727624408,
+    "f1_sex": 0.008608673412561647,
+    "score": 0.006141529763259934,
+    "acc_adhd": 0.029067777690457076,
+    "acc_sex": 0.024881481208550868,
+    "brier_adhd": 0.010146428862994099,
+    "brier_sex": 0.007914372614579498,
+    "t_adhd": 0.08848728722251577,
+    "t_sex": 0.014142135623730947,
+    "fit_seconds": 0.15089499317916405
+  }
+}
