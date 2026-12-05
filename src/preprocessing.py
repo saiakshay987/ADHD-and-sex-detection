@@ -376,3 +376,89 @@ def make_meta_pipeline(kind: str = "linear", impute: str | None = None, encode: 
 def clone_pipeline(p):
     """sklearn.clone, re-exported for notebooks."""
     return clone(p)
+
+
+# ======================================================================================
+# meta_spec: ModelSpec factory on the cleaned metadata block (used by experiments A, B, C)
+# ======================================================================================
+META_BLOCKS = ["meta_clean"]
+META_MODELS = ("lr", "lgbm")
+META_IMPUTE = ("median", "indicator", "native", "knn", "iterative", "group")
+META_ENCODE = ("onehot", "native", "ordinal", "target", "rare")
+META_SCALE = ("standard", "robust", "quantile", "none")
+
+#: Family defaults used when an argument of meta_spec is left as None.
+META_FAMILY_DEFAULTS = {
+    "lr": {"impute": "median", "encode": "onehot", "scale": "standard"},
+    "lgbm": {"impute": "native", "encode": "native", "scale": "none"},
+}
+_ENCODE_TO_MAKE = {"onehot": "onehot", "native": "native", "ordinal": "ordinal", "target": "target",
+                   "rare": "rare_group"}
+
+
+def _check_meta_args(model: str, impute: str, encode: str, scale: str) -> None:
+    """Raise ValueError for an unknown option or a combination the model family cannot use."""
+    for name, val, allowed in (("model", model, META_MODELS), ("impute", impute, META_IMPUTE),
+                               ("encode", encode, META_ENCODE), ("scale", scale, META_SCALE)):
+        if val not in allowed:
+            raise ValueError(f"{name} must be one of {allowed}, got {val!r}")
+    if model == "lr":
+        if impute == "native":
+            raise ValueError("impute='native' leaves NaN in the data, which LogisticRegression cannot "
+                             "fit; use median, indicator, knn, iterative or group")
+        if encode == "native":
+            raise ValueError("encode='native' (category dtype) is for LightGBM; use onehot, ordinal, "
+                             "target or rare with 'lr'")
+    elif scale != "none":
+        raise ValueError(f"scale={scale!r} has no effect on LightGBM (trees are invariant to monotone "
+                         "scaling); use scale='none' so that identical models are not run twice")
+
+
+def meta_spec(target: str, model: str = "lr", impute: str | None = None, encode: str | None = None,
+              scale: str | None = None, drop_site: bool = False):
+    """ModelSpec on the ``meta_clean`` block with a chosen preprocessing variant.
+
+    target : 'adhd' or 'sex' (only used in the spec name; the pipeline is target-agnostic).
+    model : 'lr' = LogisticRegression(max_iter=5000, random_state=SEED);
+        'lgbm' = the reference LightGBM settings (reference.py).
+    impute : 'median' | 'indicator' | 'native' | 'knn' | 'iterative' | 'group' (numeric columns).
+    encode : 'onehot' | 'native' | 'ordinal' | 'target' | 'rare' (nominal columns; 'rare' groups
+        levels seen in fewer than RARE_MIN_COUNT training children, then one-hot).
+    scale : 'standard' | 'robust' | 'quantile' | 'none' (linear model only).
+    drop_site : drop enrol year, study site and scan location.
+    A None argument takes the family default (lr: median / onehot / standard; lgbm: native /
+    native / none). Invalid combinations (native NaN or native categoricals with 'lr', scaling with
+    'lgbm') raise ValueError. For 'lgbm' with a non-native imputer the nominal columns keep NaN
+    natively when encode='native'.
+    """
+    from lightgbm import LGBMClassifier
+    from sklearn.linear_model import LogisticRegression
+
+    from src.config import N_JOBS
+    from src.features import BlockSelector
+    from src.spec import ModelSpec
+
+    if target not in ("adhd", "sex"):
+        raise ValueError("target must be 'adhd' or 'sex'")
+    if model not in META_MODELS:
+        raise ValueError(f"model must be one of {META_MODELS}, got {model!r}")
+    d = META_FAMILY_DEFAULTS[model]
+    impute, encode, scale = impute or d["impute"], encode or d["encode"], scale or d["scale"]
+    _check_meta_args(model, impute, encode, scale)
+
+    kind = "linear" if model == "lr" else "tree"
+    name = f"meta-{model}-{impute}-{encode}-{scale}{'-nosite' if drop_site else ''}-{target}"
+
+    def make():
+        pre = make_meta_pipeline(kind=kind, impute=impute, encode=_ENCODE_TO_MAKE[encode], scale=scale,
+                                 drop_site=drop_site)
+        if model == "lr":
+            est = LogisticRegression(max_iter=5000, random_state=SEED)
+        else:
+            est = LGBMClassifier(random_state=SEED, n_jobs=N_JOBS, deterministic=True,
+                                 force_row_wise=True, verbose=-1)
+        return Pipeline([("blocks", BlockSelector(META_BLOCKS)), ("meta", pre), ("model", est)])
+
+    notes = (f"{model} on meta_clean: impute={impute}, encode={encode}, scale={scale}, "
+             f"site columns {'dropped' if drop_site else 'kept'}")
+    return ModelSpec(name=name, blocks=list(META_BLOCKS), make=make, notes=notes)
