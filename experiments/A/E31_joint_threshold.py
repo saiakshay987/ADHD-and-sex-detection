@@ -64,11 +64,12 @@ def main():
     print(chk.round(4).to_string(index=False))
     print("identical thresholds in", int(chk.same_thresholds.sum()), "of", len(chk), "folds; identical tuning "
           "objective in", int(chk.same_objective.sum()), "of", len(chk))
-    rows_t = {m: results.load_rows([f"E31-{m}"])[0] for m in ("nested", "joint")}
-    print("row thresholds equal:", all(
-        np.allclose([f["t_adhd"] for f in rows_t["nested"]["folds"]], [f["t_adhd"] for f in rows_t["joint"]["folds"]])
-        for _ in [0]))
-
+    rows_t = {m: pd.DataFrame(results.load_rows([f"E31-{m}"])[0]["folds"]).sort_values("fold")
+              for m in ("nested", "joint")}
+    same = all(np.allclose(rows_t["nested"][c], rows_t["joint"][c]) for c in ("t_adhd", "t_sex", "score"))
+    print("E31-nested and E31-joint rows: identical per-fold thresholds and scores:", same)
+    print("folds with the Sex_F threshold at the lower grid edge (0.20):",
+          int((chk.t_sex_nested <= 0.20 + 1e-9).sum()), "of", len(chk))
 
 if __name__ == "__main__":
     main()
