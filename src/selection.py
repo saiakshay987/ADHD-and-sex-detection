@@ -29,7 +29,7 @@ from sklearn.feature_selection import (SelectFromModel, SelectKBest, SelectorMix
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
-from src.config import SEED
+from src.config import N_JOBS, SEED
 
 PCA_SIZES = (50, 100, 200, 400)
 
@@ -128,7 +128,7 @@ class BorutaSelector(BaseEstimator, SelectorMixin):
     """
 
     def __init__(self, n_estimators="auto", max_depth: int = 5, max_iter: int = 100,
-                 keep_tentative: bool = False, seed: int = SEED, n_jobs: int = -1):
+                 keep_tentative: bool = False, seed: int = SEED, n_jobs: int = N_JOBS):
         self.n_estimators = n_estimators
         self.max_depth = max_depth
         self.max_iter = max_iter

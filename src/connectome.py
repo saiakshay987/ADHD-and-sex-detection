@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.base import BaseEstimator, TransformerMixin
+from threadpoolctl import threadpool_limits
 
 from src.config import SEED
 
@@ -317,7 +318,10 @@ class NetworkSummary(BaseEstimator, TransformerMixin):
         elif self.mode == "cluster":
             from sklearn.cluster import KMeans
             mean_mat = edges_to_matrix(fisher_z(vals).mean(0), rows, cols, diag=0.0)
-            km = KMeans(self.n_networks, n_init=10, random_state=self.random_state).fit(mean_mat)
+            # One thread: multi-threaded KMeans reductions are not bit-reproducible across
+            # separate fits, which changed inertia_ in the last digit (determinism fix).
+            with threadpool_limits(limits=1):
+                km = KMeans(self.n_networks, n_init=10, random_state=self.random_state).fit(mean_mat)
             labels = km.labels_
             self.kmeans_ = km
         else:

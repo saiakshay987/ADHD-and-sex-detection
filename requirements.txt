@@ -1,7 +1,9 @@
 # Library names only. Versions get pinned before submission.
-# Note: neuroHarmonize declares numpy<2 but works with numpy 2 (only harmonizationLearn is used).
+# Note: neuroHarmonize declares numpy<2 but works with numpy 2 (only harmonizationLearn is used),
+# and does not declare its own dependencies, so nibabel and neuroCombat are listed here.
+# pandas<3: pandas 3 breaks src.cv.make_holdout.
 numpy
-pandas
+pandas<3
 scipy
 scikit-learn
 lightgbm
@@ -11,11 +13,14 @@ imbalanced-learn
 optuna
 pyriemann
 neuroHarmonize
+nibabel
+neuroCombat
 bctpy
 boruta
 networkx
 statsmodels
 joblib
+threadpoolctl
 pyarrow
 shap
 matplotlib
