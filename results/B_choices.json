@@ -1,0 +1,76 @@
+{
+  "weighting": {
+    "best": "E10-weights",
+    "baseline": "E04",
+    "gain": 0.0013,
+    "baseline_sd": 0.0219,
+    "decisive": false
+  },
+  "threshold": {
+    "best": "E11-nested",
+    "baseline": "E10-weights",
+    "gain": 0.0149,
+    "baseline_sd": 0.0149,
+    "decisive": true
+  },
+  "sdq": {
+    "best": "PPD-sdq",
+    "baseline": "E11-nested",
+    "gain": 0.0025,
+    "baseline_sd": 0.0071,
+    "decisive": false
+  },
+  "ratios": {
+    "best": "PPD-ratios",
+    "baseline": "E11-nested",
+    "gain": 0.0025,
+    "baseline_sd": 0.0071,
+    "decisive": false
+  },
+  "agenorm": {
+    "best": "PPD-agenorm",
+    "baseline": "E11-nested",
+    "gain": 0.0034,
+    "baseline_sd": 0.0071,
+    "decisive": false
+  },
+  "ensemble_families": {
+    "adhd": [
+      "lr_l2",
+      "et",
+      "catboost",
+      "xgb",
+      "lgbm"
+    ],
+    "sex": [
+      "lr_en",
+      "et",
+      "rf",
+      "knn",
+      "rbfsvm"
+    ]
+  },
+  "imbalance_alternatives": {
+    "best": "E28-easyens",
+    "baseline": "E28-ref",
+    "gain": 0.0083,
+    "baseline_sd": 0.0081,
+    "decisive": true
+  },
+  "shap_tree_model": "et",
+  "hand": {
+    "best": "PPD-hand",
+    "baseline": "E11-nested",
+    "gain": 0.0006,
+    "baseline_sd": 0.0071,
+    "decisive": false
+  },
+  "smote": {
+    "best": "PPH-adasyn",
+    "baseline": "PPH-ref",
+    "gain": 0.0032,
+    "baseline_sd": 0.0111,
+    "decisive": false
+  },
+  "best_family_row": "E23-et"
+}

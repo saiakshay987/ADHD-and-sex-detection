@@ -1,0 +1,19 @@
+{
+  "adhd": {
+    "iterations": 100,
+    "depth": 5,
+    "learning_rate": 0.010107100083718587,
+    "l2_leaf_reg": 7.715751394781176
+  },
+  "sex": {
+    "iterations": 100,
+    "depth": 5,
+    "learning_rate": 0.029730855592765768,
+    "l2_leaf_reg": 1.0505381355927206
+  },
+  "inner_f1": {
+    "adhd": 0.8862660944206009,
+    "sex": 0.6427244582043343
+  },
+  "n_trials": 30
+}
