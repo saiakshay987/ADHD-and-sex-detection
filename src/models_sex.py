@@ -47,6 +47,8 @@ folds (it only avoids refitting the same step on the same rows for a second mode
 from __future__ import annotations
 
 import os
+
+import numpy as np
 from lightgbm import LGBMClassifier
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
@@ -330,3 +332,116 @@ def best_connectome_spec(target: str) -> ModelSpec:
         raise ValueError("target must be 'adhd' or 'sex'")
     rep, model, params = _TANGENT_BEST
     return conn_spec(target, rep, model, with_meta=False, **params)
+
+
+# --------------------------------------------------------------------------------------
+# P4 (stretch) models that do not fit the conn_spec pattern
+# --------------------------------------------------------------------------------------
+from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin, clone  # noqa: E402
+
+
+class MKLSVC(BaseEstimator, ClassifierMixin):
+    """E50. SVC on a weighted sum of two RBF kernels: metadata and tangent-space connectome.
+
+    Input: the frame after BlockSelector(['meta_clean', 'edges_raw']). Metadata ->
+    make_meta_pipeline('linear'); edges -> TangentSpaceTransformer(shrinkage) -> StandardScaler, both
+    fitted on the rows given to fit(). Each RBF uses gamma = 1 / n_features (features are standardised).
+    K = w K_meta + (1 - w) K_conn with w chosen from ``weights`` by inner StratifiedKFold(inner_splits)
+    AUC on the same training rows (the unsupervised tangent reference is shared by the inner folds).
+    The final SVC(kernel='precomputed', probability=True) is refitted on all rows with the chosen w.
+    """
+
+    def __init__(self, weights=(0.2, 0.4, 0.6, 0.8), C=1.0, shrinkage=0.2, mean_maxiter=3,
+                 inner_splits=3, seed=SEED):
+        self.weights = weights
+        self.C = C
+        self.shrinkage = shrinkage
+        self.mean_maxiter = mean_maxiter
+        self.inner_splits = inner_splits
+        self.seed = seed
+
+    def _features(self, X, fit=False, y=None):
+        meta = X[[c for c in X.columns if c in META_COLS]]
+        edges = X[[c for c in X.columns if c not in META_COLS]]
+        if fit:
+            self.meta_ = make_meta_pipeline(kind="linear").fit(meta, y)
+            self.conn_ = Pipeline([("tangent", TangentSpaceTransformer(self.shrinkage, mean_init="logeuclid",
+                                                                       mean_maxiter=self.mean_maxiter)),
+                                   ("scale", StandardScaler()), ("out", "passthrough")],
+                                  memory=_cache()).fit(edges, y)
+        return np.asarray(self.meta_.transform(meta), dtype=float), self.conn_.transform(edges)
+
+    @staticmethod
+    def _rbf(A, B):
+        from sklearn.metrics.pairwise import rbf_kernel
+        return rbf_kernel(A, B, gamma=1.0 / A.shape[1])
+
+    def fit(self, X, y, sample_weight=None):
+        from sklearn.metrics import roc_auc_score
+        from sklearn.model_selection import StratifiedKFold
+        from sklearn.svm import SVC
+        y = np.asarray(y)
+        M, T = self._features(X, fit=True, y=y)
+        Km, Kc = self._rbf(M, M), self._rbf(T, T)
+        scores = []
+        skf = StratifiedKFold(self.inner_splits, shuffle=True, random_state=self.seed)
+        for w in self.weights:
+            K = w * Km + (1 - w) * Kc
+            aucs = []
+            for tr, va in skf.split(K, y):
+                sw = None if sample_weight is None else np.asarray(sample_weight)[tr]
+                svc = SVC(C=self.C, kernel="precomputed").fit(K[np.ix_(tr, tr)], y[tr], sample_weight=sw)
+                aucs.append(roc_auc_score(y[va], svc.decision_function(K[np.ix_(va, tr)])))
+            scores.append(np.mean(aucs))
+        self.weight_ = float(self.weights[int(np.argmax(scores))])
+        self.inner_auc_ = dict(zip(map(float, self.weights), map(float, scores)))
+        self.M_, self.T_ = M, T
+        self.svc_ = SVC(C=self.C, kernel="precomputed", probability=True, random_state=self.seed).fit(
+            self.weight_ * Km + (1 - self.weight_) * Kc, y, sample_weight=sample_weight)
+        self.classes_ = self.svc_.classes_
+        return self
+
+    def predict_proba(self, X):
+        M, T = self._features(X)
+        K = self.weight_ * self._rbf(M, self.M_) + (1 - self.weight_) * self._rbf(T, self.T_)
+        return self.svc_.predict_proba(K)
+
+    def predict(self, X):
+        return self.classes_[self.predict_proba(X).argmax(1)]
+
+
+def mkl_spec(target: str, **params) -> ModelSpec:
+    """E50 ModelSpec: BlockSelector(meta_clean, edges_raw) -> MKLSVC(**params)."""
+    blocks = [META_BLOCK, "edges_raw"]
+    return ModelSpec(name=f"mkl-meta-tangent-{target}", blocks=blocks,
+                     make=lambda: Pipeline([("blocks", BlockSelector(blocks)), ("model", MKLSVC(**params))]),
+                     notes=f"MKL: RBF(meta) + RBF(tangent a={params.get('shrinkage', 0.2)}), weight by inner CV, "
+                           "SVC precomputed")
+
+
+class ShrunkMatrices(BaseEstimator, TransformerMixin):
+    """STATELESS. Edges -> (n, 200, 200) shrunk correlation matrices (1-a)C + aI, repaired by ensure_pd."""
+
+    def __init__(self, shrinkage=0.2):
+        self.shrinkage = shrinkage
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return TangentSpaceTransformer(self.shrinkage)._mats(X)
+
+
+def mdm_spec(target: str, shrinkage: float = 0.2, mean: str = "logeuclid") -> ModelSpec:
+    """E51 ModelSpec: raw edges -> shrunk matrices -> pyriemann MDM (class means fitted per fold).
+
+    mean='logeuclid' uses closed-form log-Euclidean class means with Riemannian distances (the full
+    Riemannian class means cost ~90 s per fit); predict_proba is MDM's softmax of -distance^2.
+    """
+    from pyriemann.classification import MDM
+    blocks = ["edges_raw"]
+    return ModelSpec(name=f"mdm-{mean}-a{shrinkage}-{target}", blocks=blocks,
+                     make=lambda: Pipeline([("blocks", BlockSelector(blocks)),
+                                            ("mats", ShrunkMatrices(shrinkage)),
+                                            ("model", MDM(metric={"mean": mean, "distance": "riemann"}))]),
+                     notes=f"MDM, {mean} class means, Riemannian distance, shrinkage {shrinkage}")

@@ -1,0 +1,144 @@
+{
+  "exp_id": "E43-confreg",
+  "owner": "C",
+  "focus": "sex",
+  "description": "Sex: metadata + Fisher-z edges with age + scan-location dummies regressed out (OLS per edge, fitted per training fold), then pca -> lr (config of E13-pca100)",
+  "specs": {
+    "adhd": {
+      "name": "ref-lgbm-meta-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "LightGBM defaults on meta_clean, make_meta_pipeline(kind='tree'), native NaN"
+    },
+    "sex": {
+      "name": "lr-confreg-n_components100-thenpca-meta-sex",
+      "blocks": [
+        "meta_clean",
+        "edges_fisherz"
+      ],
+      "notes": "metadata + confreg (edges_fisherz) {'n_components': 100, 'then': 'pca'} -> lr {}; all fitted steps inside the pipeline"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 54.6
+  },
+  "git": {
+    "commit": "a5172cb6f2caab707ad7d94842b36cfdfccf947d",
+    "dirty": true
+  },
+  "timestamp": "2026-12-06T02:52:14+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8695652173913043,
+      "f1_sex": 0.6893939393939394,
+      "score": 0.7794795783926218,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.6030927835051546,
+      "brier_adhd": 0.15925310808625415,
+      "brier_sex": 0.2016001907680355,
+      "t_adhd": 0.34,
+      "t_sex": 0.21,
+      "fit_seconds": 11.186866998672485
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8804347826086957,
+      "f1_sex": 0.7007874015748031,
+      "score": 0.7906110920917494,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.6391752577319587,
+      "brier_adhd": 0.1920275985575848,
+      "brier_sex": 0.20341055248627893,
+      "t_adhd": 0.23,
+      "t_sex": 0.2,
+      "fit_seconds": 10.156708002090454
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8780487804878049,
+      "f1_sex": 0.6640926640926641,
+      "score": 0.7710707222902344,
+      "acc_adhd": 0.7835051546391752,
+      "acc_sex": 0.5927835051546392,
+      "brier_adhd": 0.18658456584401314,
+      "brier_sex": 0.20146383012250474,
+      "t_adhd": 0.26,
+      "t_sex": 0.2,
+      "fit_seconds": 11.322343111038208
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8631578947368421,
+      "f1_sex": 0.6920152091254753,
+      "score": 0.7775865519311587,
+      "acc_adhd": 0.7422680412371134,
+      "acc_sex": 0.6185567010309279,
+      "brier_adhd": 0.17285442406980803,
+      "brier_sex": 0.18437483276982866,
+      "t_adhd": 0.23,
+      "t_sex": 0.2,
+      "fit_seconds": 10.383709907531738
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8767123287671232,
+      "f1_sex": 0.6795366795366795,
+      "score": 0.7781245041519014,
+      "acc_adhd": 0.788659793814433,
+      "acc_sex": 0.6030927835051546,
+      "brier_adhd": 0.16724885920051302,
+      "brier_sex": 0.20087805113168672,
+      "t_adhd": 0.29,
+      "t_sex": 0.26,
+      "fit_seconds": 9.999488115310669
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8735838007983541,
+    "f1_sex": 0.6851651787447123,
+    "score": 0.7793744897715331,
+    "acc_adhd": 0.7742268041237114,
+    "acc_sex": 0.6113402061855671,
+    "brier_adhd": 0.17559371115163463,
+    "brier_sex": 0.1983454914556669,
+    "t_adhd": 0.27,
+    "t_sex": 0.21400000000000002,
+    "fit_seconds": 10.609823226928711
+  },
+  "sd": {
+    "f1_adhd": 0.0070976794173711775,
+    "f1_sex": 0.014005267367087742,
+    "score": 0.007070785237064813,
+    "acc_adhd": 0.01836961822804685,
+    "acc_sex": 0.018078018470876464,
+    "brier_adhd": 0.013555691595078696,
+    "brier_sex": 0.007867100951552013,
+    "t_adhd": 0.04636809247747852,
+    "t_sex": 0.026076809620810593,
+    "fit_seconds": 0.6061381213103251
+  }
+}
