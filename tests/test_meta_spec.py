@@ -113,3 +113,17 @@ def test_recommended_meta_spec_matches_dict():
     X, y = synth_meta()
     est = recommended_meta_spec("sex", "lr").fresh().fit(X, y)
     assert est.predict_proba(X)[:, 1].shape == (len(X),)
+
+
+def test_recommended_lgbm_is_calibrated_and_fits():
+    from sklearn.calibration import CalibratedClassifierCV
+    X, y = synth_meta()
+    spec = recommended_meta_spec("adhd", "lgbm")
+    est = spec.fresh()
+    assert isinstance(est.steps[-1][1], CalibratedClassifierCV)
+    est.fit(X, y)
+    assert np.isfinite(est.predict_proba(X)[:, 1]).all()
+    assert not isinstance(recommended_meta_spec("adhd", "lgbm", calibrate=False).fresh().steps[-1][1],
+                          CalibratedClassifierCV)
+    with pytest.raises(ValueError):
+        recommended_meta_spec("adhd", "svm")
