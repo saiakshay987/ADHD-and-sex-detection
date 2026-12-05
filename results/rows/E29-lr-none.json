@@ -1,0 +1,143 @@
+{
+  "exp_id": "E29-lr-none",
+  "owner": "A",
+  "focus": "both",
+  "description": "Logistic regression, metadata as E18-lr-drop, calibration none (cv=3); 2x weights, nested thresholds, both targets",
+  "specs": {
+    "adhd": {
+      "name": "meta-lr-median-onehot-standard-nosite-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "lr on meta_clean: impute=median, encode=onehot, scale=standard, site columns dropped"
+    },
+    "sex": {
+      "name": "meta-lr-median-onehot-standard-nosite-sex",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "lr on meta_clean: impute=median, encode=onehot, scale=standard, site columns dropped"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 5.0
+  },
+  "git": {
+    "commit": "d0c0de9d0432497c3b6ed09180b70c9703a3c424",
+    "dirty": false
+  },
+  "timestamp": "2026-12-06T01:22:48+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8854166666666666,
+      "f1_sex": 0.6366366366366366,
+      "score": 0.7610266516516516,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.37628865979381443,
+      "brier_adhd": 0.13887443406443206,
+      "brier_sex": 0.22920421093375185,
+      "t_adhd": 0.31,
+      "t_sex": 0.2,
+      "fit_seconds": 0.9182994365692139
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8852459016393442,
+      "f1_sex": 0.6463414634146342,
+      "score": 0.7657936825269892,
+      "acc_adhd": 0.7938144329896907,
+      "acc_sex": 0.4020618556701031,
+      "brier_adhd": 0.1539308159848497,
+      "brier_sex": 0.23387171780677143,
+      "t_adhd": 0.43,
+      "t_sex": 0.24,
+      "fit_seconds": 0.9381875991821289
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8617886178861789,
+      "f1_sex": 0.6503067484662577,
+      "score": 0.7560476831762183,
+      "acc_adhd": 0.7577319587628866,
+      "acc_sex": 0.41237113402061853,
+      "brier_adhd": 0.16420398900306016,
+      "brier_sex": 0.2165941369456094,
+      "t_adhd": 0.42,
+      "t_sex": 0.2,
+      "fit_seconds": 0.9243109226226807
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8779220779220779,
+      "f1_sex": 0.6419753086419753,
+      "score": 0.7599486932820265,
+      "acc_adhd": 0.7577319587628866,
+      "acc_sex": 0.4072164948453608,
+      "brier_adhd": 0.15599627369068164,
+      "brier_sex": 0.22707947225966954,
+      "t_adhd": 0.4,
+      "t_sex": 0.2,
+      "fit_seconds": 0.9301772117614746
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8920454545454546,
+      "f1_sex": 0.6375,
+      "score": 0.7647727272727273,
+      "acc_adhd": 0.8247422680412371,
+      "acc_sex": 0.41237113402061853,
+      "brier_adhd": 0.13427316324732474,
+      "brier_sex": 0.22806334406353068,
+      "t_adhd": 0.5,
+      "t_sex": 0.23,
+      "fit_seconds": 1.222524881362915
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8804837437319446,
+    "f1_sex": 0.6425520314319006,
+    "score": 0.7615178875819225,
+    "acc_adhd": 0.7824742268041236,
+    "acc_sex": 0.4020618556701031,
+    "brier_adhd": 0.14945573519806968,
+    "brier_sex": 0.22696257640186657,
+    "t_adhd": 0.41200000000000003,
+    "t_sex": 0.21400000000000002,
+    "fit_seconds": 0.9867000102996826
+  },
+  "sd": {
+    "f1_adhd": 0.011583985666218327,
+    "f1_sex": 0.005816849606614384,
+    "score": 0.003921199547182501,
+    "acc_adhd": 0.028091601223584967,
+    "acc_sex": 0.015028226533106438,
+    "brier_adhd": 0.012477884504576788,
+    "brier_sex": 0.006353956467668766,
+    "t_adhd": 0.06833739825307955,
+    "t_sex": 0.01949358868961792,
+    "fit_seconds": 0.1320347372349844
+  }
+}
