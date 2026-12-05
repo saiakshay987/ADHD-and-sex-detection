@@ -64,7 +64,7 @@ def plot_project_scores(exp_ids: Sequence[str] | None = None, path=None) -> str:
     ax.errorbar(x, mean, yerr=sd, fmt="none", ecolor=INK, elinewidth=1.0, capsize=3, zorder=3)
     ax.set_xticks(x, labels, rotation=60 if len(rows) > 6 else 0, ha="right" if len(rows) > 6 else "center")
     ax.set_xlabel("Experiment (row id)", color=INK2, fontsize=9)
-    ax.set_ylabel("Project score (mean of weighted F1, ADHD and Sex_F)", color=INK2, fontsize=9)
+    ax.set_ylabel("Project score (mean weighted F1)", color=INK2, fontsize=9)
     ax.set_ylim(0, min(1.0, float(np.max(mean + sd)) * 1.15 + 0.02))
     _save(fig, path)
     plt.close(fig)

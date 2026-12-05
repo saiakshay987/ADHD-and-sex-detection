@@ -462,3 +462,27 @@ def meta_spec(target: str, model: str = "lr", impute: str | None = None, encode:
     notes = (f"{model} on meta_clean: impute={impute}, encode={encode}, scale={scale}, "
              f"site columns {'dropped' if drop_site else 'kept'}")
     return ModelSpec(name=name, blocks=list(META_BLOCKS), make=make, notes=notes)
+
+
+# ======================================================================================
+# Recommendation for B and C (PROVISIONAL until the Phase 1 evidence is in; see the docstring)
+# ======================================================================================
+RECOMMENDED_META = dict(
+    lr=dict(impute="median", encode="onehot", scale="standard", calibration="none", drop_site=False),
+    lgbm=dict(impute="native", encode="native", scale="none", calibration="none", drop_site=False),
+)
+
+
+def recommended_meta_spec(target: str, model: str = "lgbm", calibrate: bool = True):
+    """The recommended metadata preprocessing for ``model`` ('lr' | 'lgbm') as a ModelSpec.
+
+    Provisional: the family defaults. calibrate=False skips the calibration wrapper.
+    """
+    if model not in RECOMMENDED_META:
+        raise ValueError(f"model must be one of {tuple(RECOMMENDED_META)}, got {model!r}")
+    rec = RECOMMENDED_META[model]
+    spec = meta_spec(target, model, rec["impute"], rec["encode"], rec["scale"], rec["drop_site"])
+    if calibrate and rec["calibration"] != "none":
+        from src.calibration import calibrated
+        spec = calibrated(spec, rec["calibration"])
+    return spec

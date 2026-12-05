@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import warnings
 
+from src import results
 from src.cv import run_cv
 from src.preprocessing import meta_spec
 
@@ -17,6 +18,9 @@ def meta_row(exp_id: str, description: str, *, model: str, impute=None, encode=N
     wrap : optional function ModelSpec -> ModelSpec (for example calibration.calibrated).
     P1+ conventions: sample_weight='2x', threshold='nested'.
     """
+    if not overwrite and results.row_path(exp_id).exists():
+        print(f"[{exp_id}] row exists, skipping", flush=True)
+        return None
     specs = [meta_spec(t, model, impute, encode, scale, drop_site) for t in ("adhd", "sex")]
     if wrap is not None:
         specs = [wrap(s) for s in specs]
@@ -24,3 +28,6 @@ def meta_row(exp_id: str, description: str, *, model: str, impute=None, encode=N
                  sample_weight=sample_weight, threshold=threshold, overwrite=overwrite)
     res.summary()
     return res
+
+
+SETTINGS = "2x weights, nested thresholds, both targets"
