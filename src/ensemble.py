@@ -780,3 +780,118 @@ def persex_cv(exp_id: str, description: str, overwrite: bool = False, verbose: b
     results.save_row(row, overwrite)
     results.save_oof(exp_id, oof, overwrite)
     return row
+
+
+# --------------------------------------------------------------------------------------
+# E25-full: out-of-fold stacking over the members of E24-full
+# --------------------------------------------------------------------------------------
+STACK_SPLITS = 4
+
+
+class _Member:
+    """One stack member on the rows given: its preprocessing (every step before the final model; all of them are
+    unsupervised for the specs used here) is fitted ONCE, without labels, like ``_Shared``; the stack and calibration
+    folds only refit the final model on rows of the transformed matrix. The tangent-space fit is the cached one of
+    fast mode, so the stack costs no new Riemannian fit."""
+
+    def __init__(self, spec, X):
+        self.pre, self.final = _split_pipeline(spec.fresh())
+        self.Z = _arr(self.pre.fit_transform(X))
+
+    def transform(self, X):
+        return _arr(self.pre.transform(X))
+
+
+def _calibrated(est):
+    from sklearn.calibration import CalibratedClassifierCV
+    return CalibratedClassifierCV(clone(est), method="sigmoid", cv=3)
+
+
+def _fit_stack(members, y, w, rows):
+    """Stack fitted on ``rows`` (positions into the member matrices): StratifiedKFold(STACK_SPLITS, SEED) gives the
+    out-of-fold probabilities of the sigmoid-calibrated members; a LogisticRegression meta-learner (with the 2x weights)
+    is fitted on them; the members are then refitted on all ``rows``. Returns (members' fitted estimators, meta)."""
+    yr, wr = y[rows], None if w is None else w[rows]
+    P = np.full((len(rows), len(members)), np.nan)
+    for a, b in StratifiedKFold(STACK_SPLITS, shuffle=True, random_state=SEED).split(np.zeros(len(rows)), yr):
+        for i, m in enumerate(members):
+            est = _fit_weighted(_calibrated(m.final), m.Z[rows[a]], yr[a], None if wr is None else wr[a])
+            P[b, i] = est.predict_proba(m.Z[rows[b]])[:, 1]
+    meta = LogisticRegression(max_iter=1000, random_state=SEED).fit(P, yr, sample_weight=wr)
+    return [_fit_weighted(_calibrated(m.final), m.Z[rows], yr, wr) for m in members], meta
+
+
+def _stack_predict(ests, meta, Zs):
+    return meta.predict_proba(np.column_stack([e.predict_proba(Z)[:, 1] for e, Z in zip(ests, Zs)]))[:, 1]
+
+
+def _stack_target(specs, X, y, w, splits):
+    """(predict function X -> P(class 1), out-of-fold probabilities over ``splits`` or None) of the stack of ``specs``."""
+    members = [_Member(s, X) for s in specs]
+    oof = None
+    if splits is not None:
+        oof = np.full(len(y), np.nan)
+        for itr, iva in splits:
+            ests, meta = _fit_stack(members, y, w, itr)
+            oof[iva] = _stack_predict(ests, meta, [m.Z[iva] for m in members])
+    ests, meta = _fit_stack(members, y, w, np.arange(len(y)))
+    return (lambda Xe: _stack_predict(ests, meta, [m.transform(Xe) for m in members])), oof
+
+
+class StackFinalModel(FinalModel):
+    """FinalModel with a stack per target (``adhd_specs`` / ``sex_specs``: lists of ModelSpec, no chain), same inner
+    folds, 2x weights and nested thresholds. Each member's preprocessing is fitted once per fit() call on the rows
+    given (labels-free); everything supervised (members, calibration, meta-learner, thresholds) is refitted per stack."""
+
+    def __init__(self, adhd_specs, sex_specs, use_weights: bool = True, threshold: str = "nested"):
+        super().__init__(adhd_specs[0], sex_specs[0], use_chain=False, use_weights=use_weights, threshold=threshold)
+        self.adhd_specs, self.sex_specs = list(adhd_specs), list(sex_specs)
+
+    def fit(self, X, y_adhd, y_sex):
+        ya, ys = np.asarray(y_adhd, dtype=int), np.asarray(y_sex, dtype=int)
+        w_metric = sample_weights(ya, ys)
+        w = w_metric if self.use_weights else None
+        tuned = self.threshold != "fixed"
+        splits = _inner_splits(ya, ys) if tuned else None
+        self.sex_proba_, p_s_in = _stack_target(self.sex_specs, X, ys, w, splits)
+        self.adhd_proba_, p_a_in = _stack_target(self.adhd_specs, X, ya, w, splits)
+        if self.threshold == "fixed":
+            self.t_adhd_, self.t_sex_ = 0.5, 0.5
+        elif self.threshold == "joint":
+            self.t_adhd_, self.t_sex_, _ = tune_joint_thresholds(ya, ys, p_a_in, p_s_in)
+        else:
+            self.t_adhd_ = tune_threshold(ya, p_a_in, w_metric)[0]
+            self.t_sex_ = tune_threshold(ys, p_s_in, w_metric)[0]
+        self.oof_ = (pd.DataFrame({"p_adhd": p_a_in, "p_sex": p_s_in}, index=X.index) if tuned else None)
+        return self
+
+    def predict(self, X) -> pd.DataFrame:
+        p_s, p_a = self.sex_proba_(X), self.adhd_proba_(X)
+        return pd.DataFrame({"p_adhd": p_a, "p_sex": p_s, "pred_adhd": (p_a >= self.t_adhd_).astype(int),
+                             "pred_sex": (p_s >= self.t_sex_).astype(int)}, index=X.index)
+
+
+def stack_cv(exp_id: str, description: str, n_adhd: int = 3, n_sex_meta: int = 1, overwrite: bool = False,
+             verbose: bool = True) -> dict:
+    """E25-full: the members of E24-full (e24_full_specs) combined by out-of-fold stacking instead of equal-weight
+    voting, on the shared folds with 2x weights and nested thresholds. Saves the standard row."""
+    results.assert_free(exp_id, overwrite)
+    t0 = time.time()
+    adhd = voting_members("adhd", n_adhd)
+    sex = [models_sex.best_sex_spec(), *voting_members("sex", n_sex_meta)]
+    blocks = sorted(dict.fromkeys(b for s in [*adhd, *sex] for b in s.blocks), key=lambda b: b != "meta_clean")
+    X = features.load_features(blocks)
+    ya, ys = features.get_labels(X.index)
+    folds = features.get_folds(X.index)
+    fold_rows, oof = cross_validate_final(X, ya, ys, folds, lambda: StackFinalModel(adhd, sex), verbose=verbose)
+    row = results.make_row(exp_id, "B", "both", description, fold_rows,
+                           specs={"adhd": {"name": "stack-" + "+".join(s.name for s in adhd),
+                                           "blocks": blocks, "notes": "OOF stack, see description"},
+                                  "sex": {"name": "stack-" + "+".join(s.name for s in sex),
+                                          "blocks": blocks, "notes": "OOF stack, see description"}},
+                           settings={"sample_weight": "2x", "threshold": "nested", "inner_splits": INNER_SPLITS,
+                                     "stack_splits": STACK_SPLITS, "n_train_dev": len(X),
+                                     "elapsed_seconds": round(time.time() - t0, 1)})
+    results.save_row(row, overwrite)
+    results.save_oof(exp_id, oof, overwrite)
+    return row
