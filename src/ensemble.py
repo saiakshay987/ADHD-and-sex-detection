@@ -401,15 +401,17 @@ def chain_cv(exp_id: str, description: str, use_chain: bool, spec_adhd: ModelSpe
 # --------------------------------------------------------------------------------------
 # Fusion and voting specs
 # --------------------------------------------------------------------------------------
-def fused_adhd_spec(kind: str, weight: float = 0.8) -> ModelSpec:
+def fused_adhd_spec(kind: str, weight: float = 0.9) -> ModelSpec:
     """ADHD model that uses the connectome as well as the metadata (A's request, item 4).
 
     'early'  models_sex.conn_spec('adhd', 'tangent', 'lr', with_meta=True, shrinkage=0.2, C=0.01): metadata and
-             tangent-space connectome in one logistic regression. Evaluated as row E19-fused-early.
+             tangent-space connectome in one logistic regression. Evaluated as row E19-fused-early
+             (ADHD F1 0.848 +- 0.006: worse than metadata alone, 0.885).
     'late'   models_sex.late_fusion_spec('adhd', weight, meta=best_adhd_spec(), conn=best_connectome_spec('adhd')):
              weight * P(tuned ExtraTrees on metadata) + (1 - weight) * P(connectome logistic regression).
              ``weight`` was chosen from {0.5, 0.8, 0.9} by the cheap comparison in experiments/B/E19_fused.py
-             (results/B_E19_late_weight.csv). Evaluated as row E19-fused-late.
+             (results/B_E19_late_weight.csv: 0.9 best). Evaluated as row E19-fused-late (ADHD F1 0.886 +- 0.013, a tie
+             with the metadata-only 0.885 +- 0.011).
     """
     if kind == "early":
         return models_sex.conn_spec("adhd", "tangent", "lr", with_meta=True, shrinkage=0.2, C=0.01)
@@ -469,7 +471,7 @@ FINAL_EXP_ID = "FINAL"
 
 #: The configuration chosen in Step 4 (results/B_phase2_freeze.md, results/FINAL_CONFIG.json).
 #: adhd: 'et' (best_adhd_spec) | 'fused-early' | 'fused-late' | 'vote'; sex: 'tangent' (best_sex_spec) | 'late' | 'vote'.
-FINAL_CHOICE = {"adhd": "et", "sex": "tangent", "chain": False, "late_weight": 0.8, "vote_fused": None}
+FINAL_CHOICE = {"adhd": "et", "sex": "tangent", "chain": False, "late_weight": 0.9, "vote_fused": None}
 
 
 def _resolve(use_connectome: bool, use_chain: bool, use_ensemble: bool, quiet: bool = False):
