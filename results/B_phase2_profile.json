@@ -1,0 +1,12 @@
+{
+  "n_train": 776,
+  "cache_dir_is_outside_repo": true,
+  "sex_cold_s": 234.4005355834961,
+  "peak_mb_after_cold_sex": 1666.58984375,
+  "sex_warm_s": 1.8430004119873047,
+  "sex_maxiter1_cold_s": 169.05139565467834,
+  "adhd_fit_s": 1.005488395690918,
+  "peak_mb_total": 1668.8125,
+  "estimate_run_final_cold_s": 5860.013389587402,
+  "estimate_run_final_warm_s": 46.07501029968262
+}
