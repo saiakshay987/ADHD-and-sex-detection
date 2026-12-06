@@ -243,12 +243,17 @@ def _spec_name(target, rep, model, with_meta, rep_p, model_p) -> str:
     return "-".join(map(str, bits)) + ("-meta" if with_meta else "-conn") + f"-{target}"
 
 
-def conn_spec(target: str, rep: str, model: str, with_meta: bool = True, **params) -> ModelSpec:
+def conn_spec(target: str, rep: str, model: str, with_meta: bool = True, meta: str = "default",
+              **params) -> ModelSpec:
     """ModelSpec: metadata (optional) + connectome representation ``rep`` -> ``model``.
 
     target : 'adhd' or 'sex' (recorded in the name; the pipeline is the same).
     rep : one of REPS; model : one of MODELS. with_meta=True joins the metadata block through a
     ColumnTransformer; combat/confreg always load meta_clean for site and age.
+    meta : 'default' (make_meta_pipeline, see module docstring) or 'recommended': the preprocessing of
+        A's preprocessing.recommended_meta_spec for the model family (lr: median / one-hot / standard,
+        site columns dropped; lgbm: native NaN and categoricals, site columns dropped, no calibration
+        wrapper because the branch feeds a joint model).
     params : representation parameters (see module docstring), the rest go to the model.
     """
     if target not in TARGETS:
@@ -263,7 +268,9 @@ def conn_spec(target: str, rep: str, model: str, with_meta: bool = True, **param
     covs = (SCAN_LOC_COL, AGE_COL) if rep in COVARIATE_REPS else ()
     blocks = ([META_BLOCK] if (with_meta or covs) else []) + conn_blocks
     linear = model in LINEAR_MODELS
-    name = _spec_name(target, rep, model, with_meta, rep_p, model_p)
+    if meta not in ("default", "recommended"):
+        raise ValueError("meta must be 'default' or 'recommended'")
+    name = _spec_name(target, rep, model, with_meta, rep_p, model_p) + ("-recmeta" if meta == "recommended" else "")
 
     def make():
         steps = _conn_steps(rep, rep_p)
@@ -277,15 +284,21 @@ def conn_spec(target: str, rep: str, model: str, with_meta: bool = True, **param
         conn = Pipeline(steps, memory=mem)
         parts = []
         if with_meta:
-            meta = (make_meta_pipeline(kind="linear") if linear
-                    else make_meta_pipeline(kind="tree", encode="ordinal"))
-            parts.append(("meta", meta, _MetaCols()))
+            if meta == "recommended":
+                from src.preprocessing import recommended_meta_spec
+                rec = recommended_meta_spec(target, "lr" if linear else "lgbm", calibrate=False).fresh()
+                mpipe = Pipeline(list(rec.steps[1:-1]))
+            else:
+                mpipe = (make_meta_pipeline(kind="linear") if linear
+                         else make_meta_pipeline(kind="tree", encode="ordinal"))
+            parts.append(("meta", mpipe, _MetaCols()))
         parts.append(("conn", conn, _ConnCols(covs)))
         union = ColumnTransformer(parts, remainder="drop", sparse_threshold=0.0)
         return Pipeline([("blocks", BlockSelector(blocks)), ("union", union),
                          ("model", make_model(model, **dict(model_p)))])
 
-    notes = (f"{'metadata + ' if with_meta else ''}{rep} ({block}) {rep_p} -> {model} {model_p}; "
+    notes = (f"{'metadata' + (' (recommended preprocessing)' if meta == 'recommended' else '') + ' + ' if with_meta else ''}"
+             f"{rep} ({block}) {rep_p} -> {model} {model_p}; "
              f"all fitted steps inside the pipeline")
     return ModelSpec(name=name, blocks=blocks, make=make, notes=notes)
 
@@ -448,7 +461,7 @@ def mdm_spec(target: str, shrinkage: float = 0.2, mean: str = "logeuclid") -> Mo
 
 
 # --------------------------------------------------------------------------------------
-# Late fusion (modality ablation, E21-late)
+# Late fusion: probability averaging (average_fusion_spec) and stacking (late_fusion_spec, E20)
 # --------------------------------------------------------------------------------------
 class _SpecCols:
     """Columns of a sub-model after the outer BlockSelector: metadata columns (if it uses meta_clean)
@@ -511,7 +524,7 @@ def _meta_lr_spec(target: str) -> ModelSpec:
 
 
 def _sub_model(spec: ModelSpec):
-    """(estimator without its BlockSelector, column selector) for a sub-model of late_fusion_spec."""
+    """(estimator without its BlockSelector, column selector) for a sub-model of average_fusion_spec."""
     blocks = list(spec.blocks)
     if META_BLOCK in blocks and blocks[0] != META_BLOCK:
         raise ValueError(f"spec '{spec.name}': {META_BLOCK} must be its first block")
@@ -519,9 +532,9 @@ def _sub_model(spec: ModelSpec):
     return Pipeline(est.steps[1:]), _SpecCols(meta=META_BLOCK in blocks, conn=blocks != [META_BLOCK])
 
 
-def late_fusion_spec(target: str, weight: float = 0.5, meta: ModelSpec | None = None,
-                     conn: ModelSpec | None = None) -> ModelSpec:
-    """[C] Late fusion of a metadata model and a connectome model for ``target`` ('adhd' or 'sex').
+def average_fusion_spec(target: str, weight: float = 0.5, meta: ModelSpec | None = None,
+                        conn: ModelSpec | None = None) -> ModelSpec:
+    """[C] Probability averaging of a metadata model and a connectome model for ``target`` ('adhd' or 'sex').
 
     P(class 1) = weight * P_meta + (1 - weight) * P_conn, the two models fitted separately on the same
     training rows inside the pipeline, so run_cv refits both per fold.
@@ -532,6 +545,7 @@ def late_fusion_spec(target: str, weight: float = 0.5, meta: ModelSpec | None = 
     Pipeline: BlockSelector(meta_clean + conn blocks) -> LateFusionClassifier; each sub-model is its
     spec's pipeline without the BlockSelector, fed the metadata / connectome columns. sample_weight
     reaches both sub-models (``model__sample_weight``). Early-fusion counterpart for sex: best_sex_spec().
+    The stacked version used for E20 is late_fusion_spec.
     """
     if target not in TARGETS:
         raise ValueError("target must be 'adhd' or 'sex'")
@@ -552,3 +566,126 @@ def late_fusion_spec(target: str, weight: float = 0.5, meta: ModelSpec | None = 
     return ModelSpec(name=f"late-{meta.name}+{conn.name}-w{weight:g}", blocks=blocks, make=make,
                      notes=f"late fusion: {weight:g} * P({meta.name}) + {1 - weight:g} * P({conn.name}); "
                            "both sub-models refitted per fold inside the pipeline")
+
+
+class _Pick(BaseEstimator, TransformerMixin):
+    """STATELESS. Keep the DataFrame columns that start with ``prefix`` (keep=True) or the others."""
+
+    def __init__(self, prefix="tan_", keep=True):
+        self.prefix, self.keep = prefix, keep
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return X[[c for c in X.columns if str(c).startswith(self.prefix) == self.keep]]
+
+
+class TangentColumns(BaseEstimator, TransformerMixin):
+    """FITTED. Replace the edge columns of a DataFrame by tangent-space columns ``tan_0..``.
+
+    The metadata (non-edge) columns pass through unchanged, dtypes kept, so a metadata pipeline can
+    still select them by name. The tangent reference mean is fitted on the rows given to fit()
+    (unsupervised; memoised through C_CACHE_DIR like the conn_spec tangent step).
+    """
+
+    def __init__(self, tangent=None):
+        self.tangent = tangent
+
+    def _split(self, X):
+        from src.connectome import EDGE_NAME_RE
+        is_edge = [bool(EDGE_NAME_RE.match(str(c))) for c in X.columns]
+        return ([c for c, e in zip(X.columns, is_edge) if not e],
+                [c for c, e in zip(X.columns, is_edge) if e])
+
+    def fit(self, X, y=None):
+        import pandas as pd  # noqa: F401
+        _, edges = self._split(X)
+        self.tp_ = Pipeline([("tangent", clone(self.tangent)), ("out", "passthrough")], memory=_cache())
+        self.tp_.fit(X[edges], y)
+        return self
+
+    def transform(self, X):
+        import pandas as pd
+        meta, edges = self._split(X)
+        T = np.asarray(self.tp_.transform(X[edges]))
+        tan = pd.DataFrame(T, index=X.index, columns=[f"tan_{i}" for i in range(T.shape[1])])
+        return pd.concat([X[meta], tan], axis=1)
+
+
+#: Rows behind late_fusion_spec (filled in from the E20 results).
+LATE_FUSION_EXP_ID = "E20-late"
+
+
+def _meta_member(target: str, method: str):
+    from src.calibration import calibrated
+    from src.models_adhd import best_adhd_spec, best_meta_sex_spec
+    spec = best_adhd_spec() if target == "adhd" else best_meta_sex_spec()
+    spec = calibrated(spec, method)
+    return spec, Pipeline([("pick", _Pick("tan_", keep=False))] + list(spec.fresh().steps[1:]))
+
+
+def _conn_member(target: str, method: str):
+    """best_connectome_spec(target) split into its tangent step (hoisted) and the rest (member)."""
+    from src.calibration import calibrate
+    spec = best_connectome_spec(target)
+    est = spec.fresh()
+    branch = dict((n, t) for n, t, _ in est.named_steps["union"].transformers)["conn"]
+    tangent = branch.named_steps["tangent"]
+    rest = [(n, t) for n, t in branch.steps if n not in ("tangent", "out")]
+    name, model = est.steps[-1]
+    model = calibrate(model, method, cv=3) if method != "none" else model
+    return spec, tangent, Pipeline([("pick", _Pick("tan_", keep=True))] + rest + [(name, model)])
+
+
+def late_fusion_spec(target: str, calibration: str = "isotonic") -> ModelSpec:
+    """[C] E20 late fusion: stacking of B's metadata model and C's connectome model for ``target``.
+
+    Members (each calibrated with isotonic regression, cv=3, final step only as in
+    calibration.calibrated, so the 2x weights still reach the model):
+      - metadata: models_adhd.best_adhd_spec() for 'adhd', best_meta_sex_spec() for 'sex', unchanged;
+      - connectome: best_connectome_spec(target) (tangent space a=0.2 -> StandardScaler -> LR C=0.01).
+    StackingClassifier(final_estimator=LogisticRegression(random_state=SEED),
+    cv=StratifiedKFold(5, shuffle, SEED), stack_method='predict_proba'); members are wrapped in
+    ensemble.SWPipeline so the sample weights reach them and the meta-learner.
+
+    Pipeline: BlockSelector(meta_clean, edges_raw) -> TangentColumns -> StackingClassifier.
+    Reduction: the tangent reference mean (unsupervised) is fitted once per fit, on the rows given to
+    fit(), and shared by the 5 stacking folds, instead of being refitted inside every stacking fold
+    (30 tangent fits per outer fold otherwise). Outer validation rows are never seen; the shared
+    reference only touches the stacking folds' level-1 inputs.
+
+    Rows (5 folds, 2x weights, nested thresholds; results/C_phase2_summary.md):
+      - E20-late (LATE_FUSION_EXP_ID, both targets): ADHD F1 0.886 +/- 0.013, Sex F1 0.752 +/- 0.025,
+        project score 0.819 +/- 0.015; pooled OOF AUC ADHD 0.838, sex 0.843.
+      - E20-late-sex (sex only, best_adhd_spec for ADHD): ADHD 0.885 +/- 0.011, Sex 0.752 +/- 0.025,
+        score 0.818 +/- 0.015.
+      - E20-early (one model on metadata + connectome): ADHD 0.848 +/- 0.006, Sex 0.747 +/- 0.021,
+        score 0.797 +/- 0.009.
+    Late fusion is clearly better than early fusion for ADHD (early fusion drowns the metadata in ~20k
+    connectome features) and level with it for sex: +0.005 over best_sex_spec(), less than one fold SD,
+    so best_sex_spec() was not changed. Expect about 1.5 min per fit (one tangent fit + 6 member fits).
+    """
+    from sklearn.ensemble import StackingClassifier
+    from sklearn.model_selection import StratifiedKFold
+    from src.ensemble import SWPipeline
+    if target not in TARGETS:
+        raise ValueError("target must be 'adhd' or 'sex'")
+    meta_spec_, _ = _meta_member(target, calibration)
+    conn_spec_, _, _ = _conn_member(target, calibration)
+    blocks = list(dict.fromkeys(list(meta_spec_.blocks) + list(conn_spec_.blocks)))
+
+    def make():
+        _, meta = _meta_member(target, calibration)
+        _, tangent, conn = _conn_member(target, calibration)
+        stack = StackingClassifier([("meta", SWPipeline(meta)), ("conn", SWPipeline(conn))],
+                                   final_estimator=LogisticRegression(random_state=SEED),
+                                   cv=StratifiedKFold(5, shuffle=True, random_state=SEED),
+                                   stack_method="predict_proba", n_jobs=None)
+        return Pipeline([("blocks", BlockSelector(blocks)), ("tangent", TangentColumns(tangent)),
+                         ("model", stack)])
+
+    return ModelSpec(name=f"stack-{meta_spec_.name}+{conn_spec_.name}", blocks=blocks, make=make,
+                     notes=f"late fusion: StackingClassifier(cv=5, LR) over {meta_spec_.name} and "
+                           f"{conn_spec_.name} (members calibrated: {calibration}); tangent reference "
+                           "fitted once per fit and shared by the stacking folds")
