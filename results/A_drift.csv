@@ -1,0 +1,33 @@
+test,column,statistic,p_value,detail
+ks,Enroll_Year,0.9926,0.0,median train 2018.0 vs test 2022.0; missing 0.000 vs 0.000
+ks,APQ_CP,0.203,0.0,median train 3.0 vs test 3.0; missing 0.009 vs 0.049
+ks,APQ_OPD,0.1625,0.0,median train 18.0 vs test 17.0; missing 0.009 vs 0.049
+ks,ColorVision_CV_Score,0.1589,0.0,median train 14.0 vs test 14.0; missing 0.017 vs 0.030
+ks,APQ_PP,0.1123,0.0067,median train 26.0 vs test 25.0; missing 0.009 vs 0.049
+ks,APQ_PM,0.0907,0.0479,median train 16.0 vs test 15.0; missing 0.009 vs 0.049
+ks,SDQ_Peer_Problems,0.089,0.0634,median train 2.0 vs test 1.0; missing 0.009 vs 0.099
+ks,MRI_Age_at_Scan,0.0836,0.0975,median train 10.7774 vs test 10.2467; missing 0.290 vs 0.000
+ks,SDQ_Internalizing,0.0669,0.2803,median train 4.0 vs test 4.0; missing 0.009 vs 0.099
+ks,EHQ_EHQ_Total,0.0599,0.3623,median train 74.47 vs test 73.37; missing 0.009 vs 0.003
+ks,SDQ_Difficulties_Total,0.0533,0.5578,median train 12.0 vs test 11.0; missing 0.009 vs 0.099
+ks,SDQ_Conduct_Problems,0.0532,0.56,median train 2.0 vs test 1.0; missing 0.009 vs 0.099
+ks,SDQ_Generating_Impact,0.047,0.7118,median train 4.0 vs test 4.0; missing 0.009 vs 0.099
+ks,SDQ_Hyperactivity,0.0456,0.7451,median train 5.0 vs test 6.0; missing 0.009 vs 0.099
+ks,SDQ_Emotional_Problems,0.0375,0.911,median train 2.0 vs test 2.0; missing 0.009 vs 0.099
+ks,APQ_INV,0.0306,0.9804,median train 40.0 vs test 40.0; missing 0.009 vs 0.049
+ks,SDQ_Prosocial,0.0292,0.9904,median train 8.0 vs test 8.0; missing 0.009 vs 0.099
+ks,SDQ_Externalizing,0.0257,0.9982,median train 7.0 vs test 7.0; missing 0.009 vs 0.099
+ks,APQ_ID,0.0249,0.9985,median train 13.0 vs test 13.0; missing 0.009 vs 0.049
+chi2,Enroll_Year,0.995,0.0,"chi2 1261.179; levels only in test: [2021, 2022, 2023]"
+chi2,Study_Site,0.822,0.0,chi2 860.8425; levels only in test: [5.0]
+chi2,MRI_Scan_Location,0.7202,0.0,chi2 660.7501; levels only in test: []
+chi2,Barratt_P2_Occ,0.2168,0.0,chi2 59.8956; levels only in test: []
+chi2,Barratt_P2_Edu,0.1938,0.0,chi2 47.8552; levels only in test: []
+chi2,Barratt_P1_Edu,0.1817,0.0,chi2 42.0604; levels only in test: []
+chi2,Barratt_P1_Occ,0.1813,0.0,chi2 41.8837; levels only in test: []
+chi2,Race,0.1486,0.0017,chi2 28.1409; levels only in test: []
+chi2,Ethnicity,0.0939,0.024,chi2 11.2374; levels only in test: []
+adversarial_auc,metadata (all),0.9997633936116275,,"fold AUCs [0.9993, 0.9995, 1.0, 1.0, 1.0]; top features: Enroll_Year, Study_Site, MRI_Scan_Location, MRI_Age_at_Scan, APQ_OPD"
+adversarial_auc,metadata without site/scan/year,0.8321500197171989,,"fold AUCs [0.8552, 0.7964, 0.8416, 0.8205, 0.847]; top features: MRI_Age_at_Scan, EHQ_EHQ_Total, Barratt_P2_Occ, APQ_OPD, ColorVision_CV_Score"
+adversarial_auc,"connectome node stats (1,200)",0.730165061123317,,"fold AUCs [0.7218, 0.7686, 0.7009, 0.7075, 0.7519]; top features: pos_strength_r089, pos_strength_r079, strength_r044, pos_strength_r158, strength_r178"
+adversarial_auc,"connectome raw edges (19,900)",0.7660816292039886,,"fold AUCs [0.7184, 0.7872, 0.7478, 0.7726, 0.8044]; top features: 151throw_192thcolumn, 151throw_173thcolumn, 20throw_83thcolumn, 123throw_175thcolumn, 54throw_69thcolumn"

@@ -376,3 +376,153 @@ def make_meta_pipeline(kind: str = "linear", impute: str | None = None, encode: 
 def clone_pipeline(p):
     """sklearn.clone, re-exported for notebooks."""
     return clone(p)
+
+
+# ======================================================================================
+# meta_spec: ModelSpec factory on the cleaned metadata block (used by experiments A, B, C)
+# ======================================================================================
+META_BLOCKS = ["meta_clean"]
+META_MODELS = ("lr", "lgbm")
+META_IMPUTE = ("median", "indicator", "native", "knn", "iterative", "group")
+META_ENCODE = ("onehot", "native", "ordinal", "target", "rare")
+META_SCALE = ("standard", "robust", "quantile", "none")
+
+#: Family defaults used when an argument of meta_spec is left as None.
+META_FAMILY_DEFAULTS = {
+    "lr": {"impute": "median", "encode": "onehot", "scale": "standard"},
+    "lgbm": {"impute": "native", "encode": "native", "scale": "none"},
+}
+_ENCODE_TO_MAKE = {"onehot": "onehot", "native": "native", "ordinal": "ordinal", "target": "target",
+                   "rare": "rare_group"}
+
+
+def _check_meta_args(model: str, impute: str, encode: str, scale: str) -> None:
+    """Raise ValueError for an unknown option or a combination the model family cannot use."""
+    for name, val, allowed in (("model", model, META_MODELS), ("impute", impute, META_IMPUTE),
+                               ("encode", encode, META_ENCODE), ("scale", scale, META_SCALE)):
+        if val not in allowed:
+            raise ValueError(f"{name} must be one of {allowed}, got {val!r}")
+    if model == "lr":
+        if impute == "native":
+            raise ValueError("impute='native' leaves NaN in the data, which LogisticRegression cannot "
+                             "fit; use median, indicator, knn, iterative or group")
+        if encode == "native":
+            raise ValueError("encode='native' (category dtype) is for LightGBM; use onehot, ordinal, "
+                             "target or rare with 'lr'")
+    elif scale != "none":
+        raise ValueError(f"scale={scale!r} has no effect on LightGBM (trees are invariant to monotone "
+                         "scaling); use scale='none' so that identical models are not run twice")
+
+
+def meta_spec(target: str, model: str = "lr", impute: str | None = None, encode: str | None = None,
+              scale: str | None = None, drop_site: bool = False):
+    """ModelSpec on the ``meta_clean`` block with a chosen preprocessing variant.
+
+    target : 'adhd' or 'sex' (only used in the spec name; the pipeline is target-agnostic).
+    model : 'lr' = LogisticRegression(max_iter=5000, random_state=SEED);
+        'lgbm' = the reference LightGBM settings (reference.py).
+    impute : 'median' | 'indicator' | 'native' | 'knn' | 'iterative' | 'group' (numeric columns).
+    encode : 'onehot' | 'native' | 'ordinal' | 'target' | 'rare' (nominal columns; 'rare' groups
+        levels seen in fewer than RARE_MIN_COUNT training children, then one-hot).
+    scale : 'standard' | 'robust' | 'quantile' | 'none' (linear model only).
+    drop_site : drop enrol year, study site and scan location.
+    A None argument takes the family default (lr: median / onehot / standard; lgbm: native /
+    native / none). Invalid combinations (native NaN or native categoricals with 'lr', scaling with
+    'lgbm') raise ValueError. For 'lgbm' with a non-native imputer the nominal columns keep NaN
+    natively when encode='native'.
+    """
+    from lightgbm import LGBMClassifier
+    from sklearn.linear_model import LogisticRegression
+
+    from src.config import N_JOBS
+    from src.features import BlockSelector
+    from src.spec import ModelSpec
+
+    if target not in ("adhd", "sex"):
+        raise ValueError("target must be 'adhd' or 'sex'")
+    if model not in META_MODELS:
+        raise ValueError(f"model must be one of {META_MODELS}, got {model!r}")
+    d = META_FAMILY_DEFAULTS[model]
+    impute, encode, scale = impute or d["impute"], encode or d["encode"], scale or d["scale"]
+    _check_meta_args(model, impute, encode, scale)
+
+    kind = "linear" if model == "lr" else "tree"
+    name = f"meta-{model}-{impute}-{encode}-{scale}{'-nosite' if drop_site else ''}-{target}"
+
+    def make():
+        pre = make_meta_pipeline(kind=kind, impute=impute, encode=_ENCODE_TO_MAKE[encode], scale=scale,
+                                 drop_site=drop_site)
+        steps = [("blocks", BlockSelector(META_BLOCKS)), ("meta", pre)]
+        if model == "lr" and encode == "ordinal":
+            # a level unseen in the training rows is encoded as NaN; LogisticRegression cannot take it
+            steps.append(("post_impute", SimpleImputer(strategy="median").set_output(transform="pandas")))
+        if model == "lr":
+            est = LogisticRegression(max_iter=5000, random_state=SEED)
+        else:
+            est = LGBMClassifier(random_state=SEED, n_jobs=N_JOBS, deterministic=True,
+                                 force_row_wise=True, verbose=-1)
+        return Pipeline(steps + [("model", est)])
+
+    notes = (f"{model} on meta_clean: impute={impute}, encode={encode}, scale={scale}, "
+             f"site columns {'dropped' if drop_site else 'kept'}")
+    return ModelSpec(name=name, blocks=list(META_BLOCKS), make=make, notes=notes)
+
+
+# ======================================================================================
+# Recommendation for B and C
+# ======================================================================================
+#: Phase 1 recommendation per model family. A variant replaces the family default only if its mean
+#: project score beats the default's, under the SAME sample-weight / threshold settings (2x, nested),
+#: by more than one fold SD of the default row. Otherwise the simpler default stays.
+#:
+#: lgbm (default row E17-lgbm-native = E18-keep = PPC-lgbm-native, 0.7175 +/- 0.0248):
+#:   impute  native    median E17-lgbm-median +0.0024, indicator E17-lgbm-indicator +0.0109, KNN
+#:                     PPB-lgbm-knn +0.0030, iterative PPB-lgbm-iterative +0.0138, group PPB-lgbm-group
+#:                     -0.0023: none beats one SD (0.0248).
+#:   encode  native    one-hot PPC-lgbm-onehot +0.0030, ordinal PPC-lgbm-ordinal +0.0043, target
+#:                     PPC-lgbm-target -0.0010: none beats one SD.
+#:   scale   none      (trees are invariant to monotone scaling; not a tested option).
+#:   site    kept      E18-drop +0.0021 over E18-keep: no gain, so the default (kept) stays. OPEN
+#:                     DECISION: the test children come from other years and sites (adversarial AUC 1.00
+#:                     with these columns, 0.83 without), and dropping them costs nothing in CV, so
+#:                     drop_site=True is the safer choice for the final model.
+#:   calibration isotonic  E29-lgbm-native-isotonic 0.7530 vs 0.7175 (+0.0355 > one SD 0.0248); sigmoid
+#:                     E29-lgbm-native-sigmoid +0.0352 is the same within noise, and the same holds for
+#:                     the indicator spec (E29-lgbm-isotonic +0.0388, E29-lgbm-sigmoid +0.0327 vs
+#:                     E29-lgbm-none). Corrected paired t-test p = 0.14 (A_paired_tests_phase1.csv), so
+#:                     this is the weakest of the choices; the gain comes from Sex_F F1 moving toward the
+#:                     all-female prediction (see results/A_phase1_summary.md).
+#:
+#: lr (default row E17-lr-median = E18-lr-keep = PPC-lr-onehot, 0.7582 +/- 0.0121):
+#:   impute  median    indicator E17-lr-indicator -0.0008, KNN PPB-lr-knn -0.0026, iterative
+#:                     PPB-lr-iterative +0.0040, group PPB-lr-group -0.0012: none beats one SD (0.0121).
+#:   encode  onehot    ordinal PPC-lr-ordinal +0.0031, rare-level grouping PPC-lr-rare -0.0027.
+#:   scale   standard  robust PPG-lr-robust +0.0014, quantile PPG-lr-quantile -0.0101.
+#:   site    kept      E18-lr-drop +0.0034 over E18-lr-keep: below one SD (same OPEN DECISION as above).
+#:   calibration none  E29-lr-isotonic +0.0014 and E29-lr-sigmoid +0.0018 over the default (on the
+#:                     dropped-site spec), and -0.0020 / -0.0016 against its uncalibrated E29-lr-none:
+#:                     logistic-regression probabilities are already usable.
+RECOMMENDED_META = dict(
+    lr=dict(impute="median", encode="onehot", scale="standard", calibration="none", drop_site=False),
+    lgbm=dict(impute="native", encode="native", scale="none", calibration="isotonic", drop_site=False),
+)
+
+
+def recommended_meta_spec(target: str, model: str = "lgbm", calibrate: bool = True):
+    """The recommended metadata preprocessing for ``model`` ('lr' | 'lgbm') as a ModelSpec.
+
+    Values come from RECOMMENDED_META. Evidence (row ids): lgbm keeps native NaN and native categoricals
+    (E17-lgbm-*, PPB-lgbm-*, PPC-lgbm-*, E18-*: no variant beats one fold SD) and is calibrated with isotonic
+    regression (E29-lgbm-native-isotonic, E29-lgbm-isotonic); lr keeps median / one-hot / standard scaler
+    (E17-lr-*, PPB-lr-*, PPC-lr-*, PPG-lr-*, E18-lr-*) without calibration (E29-lr-*). Details in
+    results/A_phase1_summary.md. calibrate=False skips the calibration wrapper (final step wrapped in
+    CalibratedClassifierCV by calibration.calibrated), which only the lgbm recommendation uses.
+    """
+    if model not in RECOMMENDED_META:
+        raise ValueError(f"model must be one of {tuple(RECOMMENDED_META)}, got {model!r}")
+    rec = RECOMMENDED_META[model]
+    spec = meta_spec(target, model, rec["impute"], rec["encode"], rec["scale"], rec["drop_site"])
+    if calibrate and rec["calibration"] != "none":
+        from src.calibration import calibrated
+        spec = calibrated(spec, rec["calibration"])
+    return spec
