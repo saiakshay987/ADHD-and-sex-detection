@@ -445,3 +445,110 @@ def mdm_spec(target: str, shrinkage: float = 0.2, mean: str = "logeuclid") -> Mo
                                             ("mats", ShrunkMatrices(shrinkage)),
                                             ("model", MDM(metric={"mean": mean, "distance": "riemann"}))]),
                      notes=f"MDM, {mean} class means, Riemannian distance, shrinkage {shrinkage}")
+
+
+# --------------------------------------------------------------------------------------
+# Late fusion (modality ablation, E21-late)
+# --------------------------------------------------------------------------------------
+class _SpecCols:
+    """Columns of a sub-model after the outer BlockSelector: metadata columns (if it uses meta_clean)
+    followed by the connectome columns (if it uses any other block), the order BlockSelector gives."""
+
+    def __init__(self, meta=True, conn=True):
+        self.meta, self.conn = meta, conn
+
+    def __call__(self, X):
+        return ([c for c in X.columns if c in META_COLS] if self.meta else []) +                ([c for c in X.columns if c not in META_COLS] if self.conn else [])
+
+
+class LateFusionClassifier(BaseEstimator, ClassifierMixin):
+    """Weighted mean of the class-1 probabilities of independently fitted sub-models.
+
+    estimators : list of (name, unfitted estimator, columns), columns a callable X -> column list
+    (as in ColumnTransformer). Each sub-model is cloned and fitted on its columns of the same rows.
+    weights : one non-negative weight per estimator (normalised to sum 1); None = equal weights.
+    sample_weight, if given, is routed to the final step of every sub-model.
+    """
+
+    def __init__(self, estimators, weights=None):
+        self.estimators = estimators
+        self.weights = weights
+
+    def _w(self):
+        w = np.ones(len(self.estimators)) if self.weights is None else np.asarray(self.weights, dtype=float)
+        if len(w) != len(self.estimators) or np.any(w < 0) or w.sum() <= 0:
+            raise ValueError("weights must be non-negative, one per estimator, not all zero")
+        return w / w.sum()
+
+    def fit(self, X, y, sample_weight=None):
+        from src.cv import _weight_params
+        self.weights_ = self._w()
+        self.estimators_ = []
+        for name, est, cols in self.estimators:
+            est = clone(est)
+            kw = {} if sample_weight is None else _weight_params(est, sample_weight)
+            self.estimators_.append((name, est.fit(X[cols(X)], y, **kw), cols))
+        self.classes_ = self.estimators_[0][1].classes_
+        return self
+
+    def predict_proba(self, X):
+        p1 = sum(w * est.predict_proba(X[cols(X)])[:, 1]
+                 for w, (_, est, cols) in zip(self.weights_, self.estimators_))
+        return np.column_stack([1 - p1, p1])
+
+    def predict(self, X):
+        return self.classes_[(self.predict_proba(X)[:, 1] >= 0.5).astype(int)]
+
+
+def _meta_lr_spec(target: str) -> ModelSpec:
+    """Metadata only: make_meta_pipeline('linear') -> LogisticRegression(C=1)."""
+    blocks = [META_BLOCK]
+    return ModelSpec(name=f"lr-meta-{target}", blocks=blocks,
+                     make=lambda: Pipeline([("blocks", BlockSelector(blocks)),
+                                            ("meta", make_meta_pipeline(kind="linear")),
+                                            ("model", make_model("lr"))]),
+                     notes="metadata only, make_meta_pipeline('linear') -> LR C=1")
+
+
+def _sub_model(spec: ModelSpec):
+    """(estimator without its BlockSelector, column selector) for a sub-model of late_fusion_spec."""
+    blocks = list(spec.blocks)
+    if META_BLOCK in blocks and blocks[0] != META_BLOCK:
+        raise ValueError(f"spec '{spec.name}': {META_BLOCK} must be its first block")
+    est = spec.fresh()
+    return Pipeline(est.steps[1:]), _SpecCols(meta=META_BLOCK in blocks, conn=blocks != [META_BLOCK])
+
+
+def late_fusion_spec(target: str, weight: float = 0.5, meta: ModelSpec | None = None,
+                     conn: ModelSpec | None = None) -> ModelSpec:
+    """[C] Late fusion of a metadata model and a connectome model for ``target`` ('adhd' or 'sex').
+
+    P(class 1) = weight * P_meta + (1 - weight) * P_conn, the two models fitted separately on the same
+    training rows inside the pipeline, so run_cv refits both per fold.
+    meta : ModelSpec of the metadata model, blocks ['meta_clean'] only; default
+           make_meta_pipeline('linear') -> LR C=1.
+    conn : ModelSpec of the connectome model; default best_connectome_spec(target) (tangent space
+           a=0.2 -> StandardScaler -> LR C=0.01, no metadata).
+    Pipeline: BlockSelector(meta_clean + conn blocks) -> LateFusionClassifier; each sub-model is its
+    spec's pipeline without the BlockSelector, fed the metadata / connectome columns. sample_weight
+    reaches both sub-models (``model__sample_weight``). Early-fusion counterpart for sex: best_sex_spec().
+    """
+    if target not in TARGETS:
+        raise ValueError("target must be 'adhd' or 'sex'")
+    if not 0.0 <= weight <= 1.0:
+        raise ValueError("weight must be in [0, 1]")
+    meta = meta if meta is not None else _meta_lr_spec(target)
+    conn = conn if conn is not None else best_connectome_spec(target)
+    if list(meta.blocks) != [META_BLOCK]:
+        raise ValueError(f"meta spec must use only the {META_BLOCK} block")
+    blocks = list(dict.fromkeys([META_BLOCK] + list(conn.blocks)))
+
+    def make():
+        (m_est, m_cols), (c_est, c_cols) = _sub_model(meta), _sub_model(conn)
+        return Pipeline([("blocks", BlockSelector(blocks)),
+                         ("model", LateFusionClassifier([("meta", m_est, m_cols), ("conn", c_est, c_cols)],
+                                                        weights=[weight, 1.0 - weight]))])
+
+    return ModelSpec(name=f"late-{meta.name}+{conn.name}-w{weight:g}", blocks=blocks, make=make,
+                     notes=f"late fusion: {weight:g} * P({meta.name}) + {1 - weight:g} * P({conn.name}); "
+                           "both sub-models refitted per fold inside the pipeline")
