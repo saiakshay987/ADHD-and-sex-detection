@@ -74,20 +74,23 @@ def main():
     d = lambda a, b: by[a]["mean"]["score"] - by[b]["mean"]["score"]  # noqa: E731
     L += [f"| lgbm | impute native | indicator {d('E17-lgbm-indicator','E17-lgbm-native'):+.4f}, median {d('E17-lgbm-median','E17-lgbm-native'):+.4f}, KNN {d('PPB-lgbm-knn','E17-lgbm-native'):+.4f}, iterative {d('PPB-lgbm-iterative','E17-lgbm-native'):+.4f}, group {d('PPB-lgbm-group','E17-lgbm-native'):+.4f}; none above {sd['lgbm']:.4f} |",
           f"| lgbm | encode native | one-hot {d('PPC-lgbm-onehot','E17-lgbm-native'):+.4f}, ordinal {d('PPC-lgbm-ordinal','E17-lgbm-native'):+.4f}, target {d('PPC-lgbm-target','E17-lgbm-native'):+.4f}; none above {sd['lgbm']:.4f} |",
-          f"| lgbm | site columns kept | E18-drop {d('E18-drop','E18-keep'):+.4f}; see open decision below |",
+          f"| lgbm | site columns dropped | E18-drop {d('E18-drop','E18-keep'):+.4f} (not worse than E18-keep); design decision, see below |",
           f"| lgbm | calibration isotonic | E29-lgbm-native-isotonic {d('E29-lgbm-native-isotonic','E17-lgbm-native'):+.4f} and sigmoid {d('E29-lgbm-native-sigmoid','E17-lgbm-native'):+.4f} (above {sd['lgbm']:.4f}); on the indicator spec isotonic {d('E29-lgbm-isotonic','E29-lgbm-none'):+.4f}, sigmoid {d('E29-lgbm-sigmoid','E29-lgbm-none'):+.4f} over E29-lgbm-none. Corrected t-test vs default p = {pt[(pt.exp_a=='E29-lgbm-native-isotonic')&(pt.comparison=='vs_family_default_same_settings')].p_value.iloc[0]:.2f}; Brier ADHD {by['E29-lgbm-none']['mean']['brier_adhd']:.3f} -> {by['E29-lgbm-isotonic']['mean']['brier_adhd']:.3f}, Sex {by['E29-lgbm-none']['mean']['brier_sex']:.3f} -> {by['E29-lgbm-isotonic']['mean']['brier_sex']:.3f} |",
           f"| lr | impute median, encode one-hot, scale standard | iterative {d('PPB-lr-iterative','E17-lr-median'):+.4f}, indicator {d('E17-lr-indicator','E17-lr-median'):+.4f}, KNN {d('PPB-lr-knn','E17-lr-median'):+.4f}, group {d('PPB-lr-group','E17-lr-median'):+.4f}; ordinal {d('PPC-lr-ordinal','E17-lr-median'):+.4f}, rare {d('PPC-lr-rare','E17-lr-median'):+.4f}; robust {d('PPG-lr-robust','E17-lr-median'):+.4f}, quantile {d('PPG-lr-quantile','E17-lr-median'):+.4f}; none above {sd['lr']:.4f} |",
-          f"| lr | site columns kept | E18-lr-drop {d('E18-lr-drop','E18-lr-keep'):+.4f} (below {sd['lr']:.4f}); see open decision below |",
+          f"| lr | site columns dropped | E18-lr-drop {d('E18-lr-drop','E18-lr-keep'):+.4f} (not worse than E18-lr-keep; below {sd['lr']:.4f}); design decision, see below |",
           f"| lr | calibration none | isotonic {d('E29-lr-isotonic','E29-lr-none'):+.4f}, sigmoid {d('E29-lr-sigmoid','E29-lr-none'):+.4f} against E29-lr-none; Brier ADHD {by['E29-lr-none']['mean']['brier_adhd']:.3f} -> {by['E29-lr-isotonic']['mean']['brier_adhd']:.3f}, Sex {by['E29-lr-none']['mean']['brier_sex']:.3f} -> {by['E29-lr-isotonic']['mean']['brier_sex']:.3f} |",
           "",
           "No variant is significant after Holm correction (`results/A_paired_tests_phase1.csv`, smallest corrected "
           f"p = {pt[pt.comparison=='vs_family_default_same_settings'].p_holm.min():.2f}); the lgbm calibration choice "
           "is the only one above the one-SD rule and its uncorrected p is 0.06 to 0.14. Everything else is within noise, "
           "which is why the defaults stay.", "",
-          "**Open decision (site columns).** The rule keeps enrol year, study site and scan location (no CV gain from "
-          "dropping them). But the test children come from other years and sites (adversarial AUC 1.00 with these "
-          "columns, 0.83 without) and dropping them costs nothing in CV (+0.002 lgbm, +0.003 lr). "
-          "Dropping is the safer choice for the final model; set `drop_site=True` in RECOMMENDED_META if you agree.", "",
+          "**Design decision (site columns).** `drop_site=True` for both families in RECOMMENDED_META: enrol year, "
+          "study site and scan location are dropped because the competition test children come from other years and "
+          "sites. Train-only evidence: E18-drop and E18-lr-drop are not worse than E18-keep and E18-lr-keep in CV "
+          "(+0.002 lgbm, +0.003 lr), and E42 leave-one-site-out shows no benefit from keeping the columns. The "
+          "adversarial-validation check (AUC 1.00 with these columns, 0.83 without) used only the INPUTS of the "
+          "unlabeled competition test set, never its labels; this must be disclosed in the report. It is a design "
+          "decision, not a learned parameter.", "",
           "**Caution (sex target).** On metadata the Sex_F gain over the all-female prediction is small "
           f"(best lr Sex F1 {by['E18-lr-drop']['mean']['f1_sex']:.3f} vs {triv['f1_sex'].mean():.3f}), and calibrated "
           "lgbm reaches its score by moving the threshold to the same all-female regime (Sex accuracy "
