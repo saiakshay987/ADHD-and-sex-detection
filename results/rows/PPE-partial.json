@@ -1,0 +1,144 @@
+{
+  "exp_id": "PPE-partial",
+  "owner": "C",
+  "focus": "sex",
+  "description": "Sex: metadata + approximate partial-correlation edges (shrinkage 0.1), then pca -> lr (config of E13-pca100)",
+  "specs": {
+    "adhd": {
+      "name": "ref-lgbm-meta-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "LightGBM defaults on meta_clean, make_meta_pipeline(kind='tree'), native NaN"
+    },
+    "sex": {
+      "name": "lr-partial-n_components100-thenpca-meta-sex",
+      "blocks": [
+        "meta_clean",
+        "partial_corr_edges"
+      ],
+      "notes": "metadata + partial (partial_corr_edges) {'n_components': 100, 'then': 'pca'} -> lr {}; all fitted steps inside the pipeline"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 30.4
+  },
+  "git": {
+    "commit": "a5172cb6f2caab707ad7d94842b36cfdfccf947d",
+    "dirty": true
+  },
+  "timestamp": "2026-12-06T02:52:59+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8695652173913043,
+      "f1_sex": 0.6851211072664359,
+      "score": 0.7773431623288701,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.5412371134020618,
+      "brier_adhd": 0.15925310808625415,
+      "brier_sex": 0.18593642810863784,
+      "t_adhd": 0.34,
+      "t_sex": 0.21,
+      "fit_seconds": 6.080092430114746
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8804347826086957,
+      "f1_sex": 0.6804123711340206,
+      "score": 0.7804235768713581,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.5360824742268041,
+      "brier_adhd": 0.1920275985575848,
+      "brier_sex": 0.20193729386541726,
+      "t_adhd": 0.23,
+      "t_sex": 0.2,
+      "fit_seconds": 5.737980842590332
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8780487804878049,
+      "f1_sex": 0.6716981132075471,
+      "score": 0.774873446847676,
+      "acc_adhd": 0.7835051546391752,
+      "acc_sex": 0.5876288659793815,
+      "brier_adhd": 0.18658456584401314,
+      "brier_sex": 0.17954949411612423,
+      "t_adhd": 0.26,
+      "t_sex": 0.2,
+      "fit_seconds": 5.746855735778809
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8631578947368421,
+      "f1_sex": 0.6992481203007519,
+      "score": 0.781203007518797,
+      "acc_adhd": 0.7422680412371134,
+      "acc_sex": 0.6185567010309279,
+      "brier_adhd": 0.17285442406980803,
+      "brier_sex": 0.17254157412651355,
+      "t_adhd": 0.23,
+      "t_sex": 0.2,
+      "fit_seconds": 5.9263832569122314
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8767123287671232,
+      "f1_sex": 0.6420664206642066,
+      "score": 0.7593893747156649,
+      "acc_adhd": 0.788659793814433,
+      "acc_sex": 0.5360824742268041,
+      "brier_adhd": 0.16724885920051302,
+      "brier_sex": 0.21122099140031253,
+      "t_adhd": 0.29,
+      "t_sex": 0.2,
+      "fit_seconds": 5.455885171890259
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8735838007983541,
+    "f1_sex": 0.6757092265145925,
+    "score": 0.7746465136564733,
+    "acc_adhd": 0.7742268041237114,
+    "acc_sex": 0.5639175257731959,
+    "brier_adhd": 0.17559371115163463,
+    "brier_sex": 0.19023715632340105,
+    "t_adhd": 0.27,
+    "t_sex": 0.202,
+    "fit_seconds": 5.789439487457275
+  },
+  "sd": {
+    "f1_adhd": 0.0070976794173711775,
+    "f1_sex": 0.021287966111884587,
+    "score": 0.008894742443575925,
+    "acc_adhd": 0.01836961822804685,
+    "acc_sex": 0.037455468298113324,
+    "brier_adhd": 0.013555691595078696,
+    "brier_sex": 0.015992737171588493,
+    "t_adhd": 0.04636809247747852,
+    "t_sex": 0.00447213595499957,
+    "fit_seconds": 0.2339618443998484
+  }
+}
