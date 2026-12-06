@@ -482,10 +482,8 @@ def meta_spec(target: str, model: str = "lr", impute: str | None = None, encode:
 #:   encode  native    one-hot PPC-lgbm-onehot +0.0030, ordinal PPC-lgbm-ordinal +0.0043, target
 #:                     PPC-lgbm-target -0.0010: none beats one SD.
 #:   scale   none      (trees are invariant to monotone scaling; not a tested option).
-#:   site    kept      E18-drop +0.0021 over E18-keep: no gain, so the default (kept) stays. OPEN
-#:                     DECISION: the test children come from other years and sites (adversarial AUC 1.00
-#:                     with these columns, 0.83 without), and dropping them costs nothing in CV, so
-#:                     drop_site=True is the safer choice for the final model.
+#:   site    dropped   E18-drop +0.0021 over E18-keep: not worse, and E42 shows no benefit from keeping
+#:                     them. DESIGN DECISION, see the note below RECOMMENDED_META.
 #:   calibration isotonic  E29-lgbm-native-isotonic 0.7530 vs 0.7175 (+0.0355 > one SD 0.0248); sigmoid
 #:                     E29-lgbm-native-sigmoid +0.0352 is the same within noise, and the same holds for
 #:                     the indicator spec (E29-lgbm-isotonic +0.0388, E29-lgbm-sigmoid +0.0327 vs
@@ -498,13 +496,21 @@ def meta_spec(target: str, model: str = "lr", impute: str | None = None, encode:
 #:                     PPB-lr-iterative +0.0040, group PPB-lr-group -0.0012: none beats one SD (0.0121).
 #:   encode  onehot    ordinal PPC-lr-ordinal +0.0031, rare-level grouping PPC-lr-rare -0.0027.
 #:   scale   standard  robust PPG-lr-robust +0.0014, quantile PPG-lr-quantile -0.0101.
-#:   site    kept      E18-lr-drop +0.0034 over E18-lr-keep: below one SD (same OPEN DECISION as above).
+#:   site    dropped   E18-lr-drop +0.0034 over E18-lr-keep: not worse (below one SD); same design
+#:                     decision as above.
 #:   calibration none  E29-lr-isotonic +0.0014 and E29-lr-sigmoid +0.0018 over the default (on the
 #:                     dropped-site spec), and -0.0020 / -0.0016 against its uncalibrated E29-lr-none:
 #:                     logistic-regression probabilities are already usable.
+#:
+#: drop_site=True (both families) is a DESIGN DECISION, not a learned parameter: enrol year, study site and
+#: scan location are removed because the competition test children come from other years and sites. The
+#: train-only evidence is that E18-drop and E18-lr-drop are not worse than E18-keep and E18-lr-keep in CV,
+#: and that E42 leave-one-site-out shows no benefit from keeping the columns. The adversarial-validation
+#: check (PP-A drift: AUC 1.00 with these columns, 0.83 without) used only the INPUTS of the unlabeled
+#: competition test set, never its labels. This must be disclosed in the report.
 RECOMMENDED_META = dict(
-    lr=dict(impute="median", encode="onehot", scale="standard", calibration="none", drop_site=False),
-    lgbm=dict(impute="native", encode="native", scale="none", calibration="isotonic", drop_site=False),
+    lr=dict(impute="median", encode="onehot", scale="standard", calibration="none", drop_site=True),
+    lgbm=dict(impute="native", encode="native", scale="none", calibration="isotonic", drop_site=True),
 )
 
 
@@ -515,13 +521,19 @@ def recommended_meta_spec(target: str, model: str = "lgbm", calibrate: bool = Tr
     (E17-lgbm-*, PPB-lgbm-*, PPC-lgbm-*, E18-*: no variant beats one fold SD) and is calibrated with isotonic
     regression (E29-lgbm-native-isotonic, E29-lgbm-isotonic); lr keeps median / one-hot / standard scaler
     (E17-lr-*, PPB-lr-*, PPC-lr-*, PPG-lr-*, E18-lr-*) without calibration (E29-lr-*). Details in
-    results/A_phase1_summary.md. calibrate=False skips the calibration wrapper (final step wrapped in
+    results/A_phase1_summary.md. Both families drop the site columns (enrol year, study site, scan
+    location; drop_site=True in RECOMMENDED_META): a design decision made because the test children come
+    from other years and sites, supported by E18-drop / E18-lr-drop not being worse than the keep rows and
+    by E42 (no benefit from keeping them). The adversarial-validation check behind it used only the inputs
+    of the unlabeled competition test set, never labels, and must be disclosed in the report; it is not a
+    learned parameter. calibrate=False skips the calibration wrapper (final step wrapped in
     CalibratedClassifierCV by calibration.calibrated), which only the lgbm recommendation uses.
     """
     if model not in RECOMMENDED_META:
         raise ValueError(f"model must be one of {tuple(RECOMMENDED_META)}, got {model!r}")
     rec = RECOMMENDED_META[model]
-    spec = meta_spec(target, model, rec["impute"], rec["encode"], rec["scale"], rec["drop_site"])
+    spec = meta_spec(target, model, rec["impute"], rec["encode"], rec["scale"],
+                     drop_site=rec["drop_site"])
     if calibrate and rec["calibration"] != "none":
         from src.calibration import calibrated
         spec = calibrated(spec, rec["calibration"])

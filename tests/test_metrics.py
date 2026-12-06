@@ -49,3 +49,17 @@ def test_per_group_report():
     assert rep.loc["female-control", "pred_pos_rate"] == 1.0
     assert np.isnan(rep.loc["male-control", "recall"])
     assert rep["n"].sum() == 4
+
+
+def test_project_score_matches_brief_reference():
+    """src.metrics.project_score equals the brief's reference implementation on random inputs."""
+    from sklearn.metrics import f1_score
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        n = int(rng.integers(30, 300))
+        y_adhd, y_sex = rng.integers(0, 2, n), rng.integers(0, 2, n)
+        p_adhd, p_sex = rng.integers(0, 2, n), rng.integers(0, 2, n)
+        w = 1 + ((y_adhd == 1) & (y_sex == 1))
+        ref = (f1_score(y_adhd, p_adhd, sample_weight=w)
+               + f1_score(y_sex, p_sex, sample_weight=w)) / 2
+        assert project_score(y_adhd, y_sex, p_adhd, p_sex) == pytest.approx(ref)
