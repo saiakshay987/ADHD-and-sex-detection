@@ -1,0 +1,144 @@
+{
+  "exp_id": "E19-sex-late",
+  "owner": "B",
+  "focus": "sex",
+  "description": "Sex late fusion: 0.5 * metadata LR + 0.5 * connectome LR (late_fusion_spec('sex')), ADHD reference LightGBM",
+  "specs": {
+    "adhd": {
+      "name": "ref-lgbm-meta-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "LightGBM defaults on meta_clean, make_meta_pipeline(kind='tree'), native NaN"
+    },
+    "sex": {
+      "name": "late-lr-meta-sex+lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-conn-sex-w0.5",
+      "blocks": [
+        "meta_clean",
+        "edges_raw"
+      ],
+      "notes": "late fusion: 0.5 * P(lr-meta-sex) + 0.5 * P(lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-conn-sex); both sub-models refitted per fold inside the pipeline"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 215.7
+  },
+  "git": {
+    "commit": "6e2987937281d327d86427b9a5847aa7e754886e",
+    "dirty": false
+  },
+  "timestamp": "2026-12-07T00:22:20+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8695652173913043,
+      "f1_sex": 0.7280701754385965,
+      "score": 0.7988176964149505,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.7319587628865979,
+      "brier_adhd": 0.15925310808625415,
+      "brier_sex": 0.16707388560343295,
+      "t_adhd": 0.34,
+      "t_sex": 0.35,
+      "fit_seconds": 42.96764588356018
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8804347826086957,
+      "f1_sex": 0.8,
+      "score": 0.8402173913043478,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.8092783505154639,
+      "brier_adhd": 0.1920275985575848,
+      "brier_sex": 0.16880087317719616,
+      "t_adhd": 0.23,
+      "t_sex": 0.36,
+      "fit_seconds": 41.52892231941223
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8780487804878049,
+      "f1_sex": 0.736,
+      "score": 0.8070243902439025,
+      "acc_adhd": 0.7835051546391752,
+      "acc_sex": 0.6855670103092784,
+      "brier_adhd": 0.18658456584401314,
+      "brier_sex": 0.157643951668525,
+      "t_adhd": 0.26,
+      "t_sex": 0.3,
+      "fit_seconds": 41.952701568603516
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8631578947368421,
+      "f1_sex": 0.7410714285714286,
+      "score": 0.8021146616541354,
+      "acc_adhd": 0.7422680412371134,
+      "acc_sex": 0.7525773195876289,
+      "brier_adhd": 0.17285442406980803,
+      "brier_sex": 0.15953447877746868,
+      "t_adhd": 0.23,
+      "t_sex": 0.34,
+      "fit_seconds": 44.148364543914795
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8767123287671232,
+      "f1_sex": 0.7310924369747899,
+      "score": 0.8039023828709566,
+      "acc_adhd": 0.788659793814433,
+      "acc_sex": 0.7061855670103093,
+      "brier_adhd": 0.16724885920051302,
+      "brier_sex": 0.17394617087509412,
+      "t_adhd": 0.29,
+      "t_sex": 0.33,
+      "fit_seconds": 44.01843309402466
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8735838007983541,
+    "f1_sex": 0.747246808196963,
+    "score": 0.8104153044976584,
+    "acc_adhd": 0.7742268041237114,
+    "acc_sex": 0.7371134020618557,
+    "brier_adhd": 0.17559371115163463,
+    "brier_sex": 0.16539987202034337,
+    "t_adhd": 0.27,
+    "t_sex": 0.336,
+    "fit_seconds": 42.923213481903076
+  },
+  "sd": {
+    "f1_adhd": 0.0070976794173711775,
+    "f1_sex": 0.02990080353050643,
+    "score": 0.01692251466597945,
+    "acc_adhd": 0.01836961822804685,
+    "acc_sex": 0.04766299486831682,
+    "brier_adhd": 0.013555691595078696,
+    "brier_sex": 0.006744729291404271,
+    "t_adhd": 0.04636809247747852,
+    "t_sex": 0.023021728866442673,
+    "fit_seconds": 1.181991601228373
+  }
+}

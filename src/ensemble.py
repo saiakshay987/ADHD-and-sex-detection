@@ -9,6 +9,7 @@ four_class_cv      E30: multiclass LightGBM on group = 2*ADHD + Sex_F with neste
 """
 from __future__ import annotations
 
+import json
 import time
 
 import numpy as np
@@ -16,16 +17,29 @@ import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
 from sklearn.ensemble import StackingClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 
-from src import cv, features, results
-from src.config import INNER_SPLITS, N_JOBS, SEED
+from src import cv, features, models_adhd, models_sex, results
+from src.config import ID_COL, INNER_SPLITS, N_JOBS, RESULTS_DIR, SEED
 from src.features import BlockSelector
-from src.imbalance import tune_threshold
+from src.imbalance import THRESHOLD_GRID, tune_joint_thresholds, tune_threshold
 from src.metrics import sample_weights
 from src.models_adhd import META_BLOCKS, meta_model_spec
 from src.spec import ModelSpec
+
+
+def peak_memory_mb() -> float:
+    """Peak resident memory of this process in MB: ``resource.getrusage`` where it exists (Linux, macOS), else the
+    Windows peak working set from psutil."""
+    try:
+        import resource
+        import sys
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss          # kB on Linux, bytes on macOS
+        return float(peak / (1024 * 1024) if sys.platform == "darwin" else peak / 1024)
+    except ImportError:
+        import psutil
+        return float(psutil.Process().memory_info().peak_wset / (1024 * 1024))
 
 
 class SWPipeline(ClassifierMixin, BaseEstimator):
@@ -153,13 +167,462 @@ def four_class_cv(exp_id: str = "E30-4class", description: str = "Joint 4-class 
 
 
 # --------------------------------------------------------------------------------------
-# Hand-off stubs (Person A). Replace the bodies; keep the names and signatures.
+# Phase 2: chain, fusion specs, voting, the final model
+# --------------------------------------------------------------------------------------
+def _inner_splits(ya, ys):
+    """The inner folds of every threshold / chain pass: StratifiedKFold(INNER_SPLITS, SEED) on the joint label,
+    the same splits as cv._inner_thresholds, so cached fits are shared with run_cv rows."""
+    return list(StratifiedKFold(INNER_SPLITS, shuffle=True, random_state=SEED)
+                .split(np.zeros(len(ya)), cv.joint_group(ya, ys)))
+
+
+def _split_pipeline(est):
+    """(unfitted preprocessing Pipeline, final estimator) of a spec pipeline whose last step is the model."""
+    if not isinstance(est, Pipeline) or len(est.steps) < 2:
+        raise TypeError("expected a Pipeline with at least one preprocessing step before the model")
+    return Pipeline(est.steps[:-1]), est.steps[-1][1]
+
+
+def _fit_weighted(est, X, y, w):
+    return est.fit(X, y, **({} if w is None else cv._weight_params(est, w)))
+
+
+class _SigmoidCalibrator:
+    """Platt scaling of out-of-fold probabilities: P = sigmoid(a * logit(p) + b), fitted without regularisation.
+    A non-positive slope (an uninformative model) would invert the ranking, so it falls back to the identity."""
+
+    def fit(self, p, y):
+        z = self._logit(p)
+        self.lr_ = LogisticRegression(penalty=None, max_iter=1000).fit(z[:, None], np.asarray(y, dtype=int))
+        self.identity_ = bool(self.lr_.coef_[0, 0] <= 0)
+        return self
+
+    @staticmethod
+    def _logit(p):
+        p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+        return np.log(p / (1 - p))
+
+    def transform(self, p):
+        if self.identity_:
+            return np.asarray(p, dtype=float)
+        return self.lr_.predict_proba(self._logit(p)[:, None])[:, 1]
+
+
+def _arr(Z):
+    return Z.to_numpy() if hasattr(Z, "to_numpy") else np.asarray(Z)
+
+
+class _Shared:
+    """Fast mode: the spec's preprocessing is fitted ONCE on the rows given (no labels are passed to it) and the inner
+    folds only refit the final estimator on rows of the transformed matrix. Valid for the specs used here: every
+    step before the model (median impute, one-hot, scaling, tangent-space projection with its reference mean) is
+    unsupervised, so the validation rows of the OUTER fold never enter. The inner out-of-fold probabilities become
+    slightly optimistic because the inner validation rows took part in the unsupervised statistics."""
+
+    def __init__(self, spec, X):
+        self.pre, self.final = _split_pipeline(spec.fresh())
+        self.Z = _arr(self.pre.fit_transform(X))
+
+    def _fit(self, idx, y, w):
+        return _fit_weighted(clone(self.final), self.Z[idx], np.asarray(y)[idx], None if w is None else w[idx])
+
+    def oof(self, y, w, splits):
+        p = np.full(len(y), np.nan)
+        for itr, iva in splits:
+            p[iva] = self._fit(itr, y, w).predict_proba(self.Z[iva])[:, 1]
+        return p
+
+    def fitted(self, y, w):
+        est = self._fit(np.arange(len(y)), y, w)
+        return lambda X: est.predict_proba(_arr(self.pre.transform(X)))[:, 1]
+
+
+def _target_model(spec, X, y, w, splits, shared: bool):
+    """(predict function X -> P(class 1), out-of-fold probabilities or None) for one target. ``splits`` None skips
+    the out-of-fold pass. ``shared`` uses the one-preprocessing-fit mode of _Shared."""
+    if shared:
+        sh = _Shared(spec, X)
+        return sh.fitted(y, w), (None if splits is None else sh.oof(y, w, splits))
+    oof = None
+    if splits is not None:
+        oof = np.full(len(y), np.nan)
+        for itr, iva in splits:
+            oof[iva] = cv._fit_predict(spec, X.iloc[itr], y[itr], X.iloc[iva], None if w is None else w[itr])
+    est = _fit_weighted(spec.fresh(), X, y, w)
+    return (lambda Xe: est.predict_proba(Xe)[:, 1]), oof
+
+
+class _ChainAdhd:
+    """The ADHD pipeline of ``spec`` (preprocessing -> model) with one extra numeric column appended to the
+    preprocessed metadata: the calibrated P(female) of the sex model. Without ``chain`` it is the spec itself."""
+
+    def __init__(self, spec, chain: bool):
+        self.spec, self.chain = spec, chain
+
+    def fit(self, X, y, w, chain_col=None):
+        est = self.spec.fresh()
+        if not self.chain:
+            self.est_ = _fit_weighted(est, X, y, w)
+            return self
+        self.pre_, self.final_ = _split_pipeline(est)
+        Z = np.column_stack([np.asarray(self.pre_.fit_transform(X, y), dtype=float), chain_col])
+        _fit_weighted(self.final_, Z, y, w)
+        return self
+
+    def predict_proba(self, X, chain_col=None):
+        if not self.chain:
+            return self.est_.predict_proba(X)[:, 1]
+        Z = np.column_stack([np.asarray(self.pre_.transform(X), dtype=float), chain_col])
+        return self.final_.predict_proba(Z)[:, 1]
+
+
+class FinalModel:
+    """Both targets, fold-safe, fitted on the rows given to ``fit`` and nothing else.
+
+    spec_adhd, spec_sex : ModelSpec (fitted fresh). use_chain : append the calibrated P(female) of the sex model as
+    one extra numeric feature of the ADHD model (the spec must be a preprocessing -> model Pipeline).
+    use_weights : fit with the 2x female-ADHD weights (thresholds are always tuned with the metric weights).
+    threshold : 'fixed' (0.5), 'nested' (per target) or 'joint' (the pair maximising the project score), tuned on
+    inner out-of-fold probabilities of the training rows. fast : see ``_Shared``.
+
+    fit:
+      a. inner StratifiedKFold(INNER_SPLITS, SEED) on the joint label gives out-of-fold P(female) with the sex
+         model. That ONE pass gives (i) the sex threshold, (ii) the sigmoid calibrator fitted on those
+         probabilities and (iii) the chain feature of the training rows.
+      b. the sex model is fitted on all rows; at predict time its calibrated P(female) is the chain feature.
+         The true sex label is never a feature.
+      c. the ADHD model is fitted on the rows with the chain column; its threshold comes from inner folds on the
+         same rows that REUSE the step-a chain feature as given. Approximation: the chain feature of an inner-
+         training row came from a sex model that had seen the inner-validation rows (labels of sex, not of ADHD),
+         a small optimistic bias of the ADHD threshold only; the outer validation rows are never involved.
+    """
+
+    def __init__(self, spec_adhd, spec_sex, use_chain: bool = False, use_weights: bool = True,
+                 threshold: str = "nested", fast: bool = False):
+        if threshold not in cv.THRESHOLD_MODES:
+            raise ValueError(f"threshold must be one of {cv.THRESHOLD_MODES}")
+        self.spec_adhd, self.spec_sex = spec_adhd, spec_sex
+        self.use_chain, self.use_weights, self.threshold, self.fast = use_chain, use_weights, threshold, fast
+
+    def fit(self, X, y_adhd, y_sex):
+        ya, ys = np.asarray(y_adhd, dtype=int), np.asarray(y_sex, dtype=int)
+        w_metric = sample_weights(ya, ys)
+        w = w_metric if self.use_weights else None
+        tuned = self.threshold != "fixed"
+        splits = _inner_splits(ya, ys) if (tuned or self.use_chain) else None
+        self.sex_proba_, p_s_in = _target_model(self.spec_sex, X, ys, w, splits, self.fast)
+        if self.use_chain:
+            self.calibrator_ = _SigmoidCalibrator().fit(p_s_in, ys)
+            chain_in = self.calibrator_.transform(p_s_in)
+        else:
+            chain_in = None
+        self.adhd_ = _ChainAdhd(self.spec_adhd, self.use_chain).fit(
+            X, ya, w, chain_in)
+        p_a_in = None
+        if tuned:
+            p_a_in = np.full(len(ya), np.nan)
+            for itr, iva in splits:
+                m = _ChainAdhd(self.spec_adhd, self.use_chain).fit(
+                    X.iloc[itr], ya[itr], None if w is None else w[itr], None if chain_in is None else chain_in[itr])
+                p_a_in[iva] = m.predict_proba(X.iloc[iva], None if chain_in is None else chain_in[iva])
+        if self.threshold == "fixed":
+            self.t_adhd_, self.t_sex_ = 0.5, 0.5
+        elif self.threshold == "joint":
+            self.t_adhd_, self.t_sex_, _ = tune_joint_thresholds(ya, ys, p_a_in, p_s_in)
+        else:
+            self.t_adhd_ = tune_threshold(ya, p_a_in, w_metric)[0]
+            self.t_sex_ = tune_threshold(ys, p_s_in, w_metric)[0]
+        # inner out-of-fold probabilities of the training rows (what the thresholds were tuned on); None if fixed
+        self.oof_ = (pd.DataFrame({"p_adhd": p_a_in, "p_sex": p_s_in}, index=X.index) if tuned else None)
+        return self
+
+    def predict(self, X) -> pd.DataFrame:
+        """p_adhd, p_sex, pred_adhd, pred_sex for the rows of X (a combined feature frame)."""
+        p_s = self.sex_proba_(X)
+        chain = self.calibrator_.transform(p_s) if self.use_chain else None
+        p_a = self.adhd_.predict_proba(X, chain)
+        return pd.DataFrame({"p_adhd": p_a, "p_sex": p_s, "pred_adhd": (p_a >= self.t_adhd_).astype(int),
+                             "pred_sex": (p_s >= self.t_sex_).astype(int)}, index=X.index)
+
+
+def cross_validate_final(X, y_adhd, y_sex, folds, make_model, train_fraction: float = 1.0, verbose: bool = False):
+    """Fold loop of every custom row: ``make_model()`` returns a fresh FinalModel; it is fitted on the training rows
+    of each fold only (optionally a stratified ``train_fraction`` of them) and scored on the validation rows.
+    Returns (per-fold metric dicts, OOF frame)."""
+    ya, ys = np.asarray(y_adhd, dtype=int), np.asarray(y_sex, dtype=int)
+    fold_rows, parts = [], []
+    for tr, va in cv.iter_folds(X.index, folds):
+        t0 = time.time()
+        k = int(folds.loc[X.index[va[0]]])
+        if train_fraction < 1.0:
+            tr, _ = train_test_split(tr, train_size=train_fraction, stratify=cv.joint_group(ya[tr], ys[tr]),
+                                     random_state=SEED + k)
+            tr = np.sort(tr)
+        m = make_model().fit(X.iloc[tr], ya[tr], ys[tr])
+        out = m.predict(X.iloc[va])
+        fm = results.fold_metrics(ya[va], ys[va], out["p_adhd"], out["p_sex"], m.t_adhd_, m.t_sex_,
+                                  fit_seconds=time.time() - t0, fold=k, n_train=len(tr), n_valid=len(va),
+                                  pred_female_rate=float(out["pred_sex"].mean()),
+                                  sex_threshold_at_floor=bool(m.t_sex_ <= THRESHOLD_GRID[0] + 1e-9))
+        fold_rows.append(fm)
+        parts.append(pd.DataFrame({ID_COL: X.index[va], "fold": k, **out.reset_index(drop=True).to_dict("series")}))
+        if verbose:
+            print(f"  fold {k}: ADHD F1 {fm['f1_adhd']:.3f}  Sex F1 {fm['f1_sex']:.3f}  score {fm['score']:.3f}  "
+                  f"t=({m.t_adhd_:.2f}, {m.t_sex_:.2f})  ({fm['fit_seconds']:.0f} s)", flush=True)
+    oof = pd.concat(parts, ignore_index=True).sort_values(ID_COL, ignore_index=True)
+    return fold_rows, oof
+
+
+def chain_cv(exp_id: str, description: str, use_chain: bool, spec_adhd: ModelSpec | None = None,
+             spec_sex: ModelSpec | None = None, overwrite: bool = False, verbose: bool = True) -> dict:
+    """E19: the sex -> ADHD chain as a custom runner (same folds, 2x weights, nested thresholds as run_cv).
+    ``use_chain=False`` is the identical runner without the chain column (E19-nochain). Saves the standard row."""
+    spec_adhd = spec_adhd or models_adhd.best_adhd_spec()
+    spec_sex = spec_sex or models_sex.best_sex_spec()
+    results.assert_free(exp_id, overwrite)
+    t0 = time.time()
+    blocks = list(dict.fromkeys([*spec_adhd.blocks, *spec_sex.blocks]))
+    X = features.load_features(blocks)
+    ya, ys = features.get_labels(X.index)
+    folds = features.get_folds(X.index)
+    fold_rows, oof = cross_validate_final(
+        X, ya, ys, folds, lambda: FinalModel(spec_adhd, spec_sex, use_chain=use_chain, use_weights=True,
+                                             threshold="nested"), verbose=verbose)
+    row = results.make_row(exp_id, "B", "both", description, fold_rows,
+                           specs={"adhd": spec_adhd.describe(), "sex": spec_sex.describe()},
+                           settings={"sample_weight": "2x", "threshold": "nested", "inner_splits": INNER_SPLITS,
+                                     "chain": use_chain, "n_train_dev": len(X),
+                                     "elapsed_seconds": round(time.time() - t0, 1)})
+    results.save_row(row, overwrite)
+    results.save_oof(exp_id, oof, overwrite)
+    return row
+
+
+# --------------------------------------------------------------------------------------
+# Fusion and voting specs
+# --------------------------------------------------------------------------------------
+def fused_adhd_spec(kind: str, weight: float = 0.9) -> ModelSpec:
+    """ADHD model that uses the connectome as well as the metadata (A's request, item 4).
+
+    'early'  models_sex.conn_spec('adhd', 'tangent', 'lr', with_meta=True, shrinkage=0.2, C=0.01): metadata and
+             tangent-space connectome in one logistic regression. Evaluated as row E19-fused-early
+             (ADHD F1 0.848 +- 0.006: worse than metadata alone, 0.885).
+    'late'   models_sex.late_fusion_spec('adhd', weight, meta=best_adhd_spec(), conn=best_connectome_spec('adhd')):
+             weight * P(tuned ExtraTrees on metadata) + (1 - weight) * P(connectome logistic regression).
+             ``weight`` was chosen from {0.5, 0.8, 0.9} by the cheap comparison in experiments/B/E19_fused.py
+             (results/B_E19_late_weight.csv: 0.9 best). Evaluated as row E19-fused-late (ADHD F1 0.886 +- 0.013, a tie
+             with the metadata-only 0.885 +- 0.011).
+    """
+    if kind == "early":
+        return models_sex.conn_spec("adhd", "tangent", "lr", with_meta=True, shrinkage=0.2, C=0.01)
+    if kind == "late":
+        return models_sex.late_fusion_spec("adhd", weight=weight, meta=models_adhd.best_adhd_spec(),
+                                           conn=models_sex.best_connectome_spec("adhd"))
+    raise ValueError("kind must be 'early' or 'late'")
+
+
+def soft_vote_spec(name: str, specs, weights=None, notes: str = "") -> ModelSpec:
+    """Soft vote over ModelSpecs (equal weights unless ``weights``), built on models_sex.LateFusionClassifier,
+    which already takes N members, fits each on its own columns and routes sample_weight to every member."""
+    specs = list(specs)
+    blocks = sorted(dict.fromkeys(b for s in specs for b in s.blocks), key=lambda b: b != "meta_clean")
+
+    def make():
+        members = [(f"m{i}", *models_sex._sub_model(s)) for i, s in enumerate(specs)]
+        return Pipeline([("blocks", BlockSelector(blocks)),
+                         ("model", models_sex.LateFusionClassifier(members, weights=weights))])
+    return ModelSpec(name, blocks, make, notes=notes or f"soft vote over {[s.name for s in specs]}")
+
+
+def _b_choices() -> dict:
+    p = RESULTS_DIR / "B_choices.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def voting_members(target: str, n: int, fused: ModelSpec | None = None) -> list[ModelSpec]:
+    """The top-``n`` diverse metadata families of results/B_choices.json (zoo defaults, except that ``et`` is the
+    tuned best_adhd_spec() for ADHD and ``lr_en`` the delivered best_meta_sex_spec() for Sex), plus ``fused``."""
+    fams = _b_choices()["ensemble_families"][target][:n]
+    out = []
+    for f in fams:
+        if target == "adhd" and f == "et":
+            out.append(models_adhd.best_adhd_spec())
+        elif target == "sex" and f == "lr_en":
+            out.append(models_adhd.best_meta_sex_spec())
+        else:
+            out.append(models_adhd.meta_model_spec(target, f))
+    return out + ([fused] if fused is not None else [])
+
+
+def e24_full_specs(n_adhd: int = 3, fused_adhd: ModelSpec | None = None, n_sex_meta: int = 1):
+    """E24-full: (ADHD vote of the top ``n_adhd`` metadata families [+ ``fused_adhd``], Sex vote of
+    best_sex_spec() + the top ``n_sex_meta`` metadata Sex families)."""
+    a = voting_members("adhd", n_adhd, fused_adhd)
+    s = [models_sex.best_sex_spec(), *voting_members("sex", n_sex_meta)]
+    return (soft_vote_spec("adhd-vote-" + "+".join(m.name for m in a), a),
+            soft_vote_spec("sex-vote-" + "+".join(m.name for m in s), s))
+
+
+# --------------------------------------------------------------------------------------
+# Hand-off (Person A): the frozen final model
 # --------------------------------------------------------------------------------------
 #: exp_id under which the final model's row and OOF file are saved.
 FINAL_EXP_ID = "FINAL"
 
+#: The configuration chosen in Step 4 (results/B_phase2_freeze.md, results/FINAL_CONFIG.json).
+#: adhd: 'et' (best_adhd_spec) | 'fused-early' | 'fused-late' | 'vote'; sex: 'tangent' (best_sex_spec) | 'late' | 'vote'.
+FINAL_CHOICE = {"adhd": "et", "sex": "tangent", "chain": False, "late_weight": 0.9, "vote_fused": None}
+
+
+def _resolve(use_connectome: bool, use_chain: bool, use_ensemble: bool, quiet: bool = False):
+    """(spec_adhd, spec_sex, chain, notes): the final specs after applying the switches."""
+    notes = []
+    kind_a, kind_s, chain = FINAL_CHOICE["adhd"], FINAL_CHOICE["sex"], FINAL_CHOICE["chain"]
+    if not use_ensemble and (kind_a == "vote" or kind_s == "vote"):
+        kind_a = "et" if kind_a == "vote" else kind_a
+        kind_s = "tangent" if kind_s == "vote" else kind_s
+        notes.append("use_ensemble=False: single models (best_adhd_spec / best_sex_spec) instead of the soft votes")
+    if not use_connectome:
+        if kind_s != "meta":
+            notes.append("use_connectome=False: Sex uses best_meta_sex_spec (metadata only)")
+        if kind_a in ("fused-early", "fused-late"):
+            notes.append("use_connectome=False: ADHD uses best_adhd_spec (no fused connectome model)")
+            kind_a = "et"
+        kind_s = "meta"
+    if use_chain and not chain:
+        notes.append("use_chain=True but the final configuration has no chain: ignored")
+    chain = bool(chain and use_chain)
+    if chain and kind_a != "et":
+        notes.append("the chain needs the single ExtraTrees ADHD pipeline: ignored")
+        chain = False
+
+    fused_vote = None
+    if kind_a == "et":
+        spec_a = models_adhd.best_adhd_spec()
+    elif kind_a == "fused-early":
+        spec_a = fused_adhd_spec("early")
+    elif kind_a == "fused-late":
+        spec_a = fused_adhd_spec("late", FINAL_CHOICE["late_weight"])
+    elif kind_a == "vote":
+        fv = FINAL_CHOICE["vote_fused"] if use_connectome else None
+        fused_vote = None if fv is None else fused_adhd_spec(fv, FINAL_CHOICE["late_weight"])
+        spec_a = e24_full_specs(3, fused_vote, 1)[0]
+    else:
+        raise ValueError(f"unknown FINAL_CHOICE adhd={kind_a!r}")
+    if kind_s == "tangent":
+        spec_s = models_sex.best_sex_spec()
+    elif kind_s == "late":
+        spec_s = models_sex.late_fusion_spec("sex")
+    elif kind_s == "vote":
+        spec_s = e24_full_specs(3, None, 1)[1]
+    elif kind_s == "meta":
+        spec_s = models_adhd.best_meta_sex_spec()
+    else:
+        raise ValueError(f"unknown FINAL_CHOICE sex={kind_s!r}")
+    if notes and not quiet:
+        print("final_specs: " + "; ".join(notes))
+    return spec_a, spec_s, chain, notes
+
 
 def final_specs(use_weights: bool = True, threshold: str = "nested", use_connectome: bool = True,
                 use_chain: bool = True, use_ensemble: bool = True):
-    """[B] The final (spec_adhd, spec_sex) pair, with the switches used for the ablation table."""
-    raise NotImplementedError("B has not delivered this yet")
+    """[B] The final (spec_adhd, spec_sex) pair, with the switches used for the ablation table.
+
+    ``use_weights`` and ``threshold`` act on how the specs are fitted (run_final / fit_final), not on the specs,
+    and ``use_chain`` adds a column to the ADHD model inside FinalModel; none of the three changes the specs.
+    ``use_connectome=False`` returns the metadata-only models, ``use_ensemble=False`` the single models. One line
+    is printed when a switch has to fall back.
+    """
+    spec_a, spec_s, _, _ = _resolve(use_connectome, use_chain, use_ensemble)
+    return spec_a, spec_s
+
+
+def final_blocks(use_connectome: bool = True, use_chain: bool = True, use_ensemble: bool = True) -> list[str]:
+    """Feature blocks the final model needs (what to pass to load_features / load_holdout)."""
+    a, s, _, _ = _resolve(use_connectome, use_chain, use_ensemble, quiet=True)
+    return sorted(dict.fromkeys([*a.blocks, *s.blocks]), key=lambda b: b != "meta_clean")
+
+
+def _final_model(spec_a, spec_s, chain, use_weights, threshold, fast):
+    return FinalModel(spec_a, spec_s, use_chain=chain, use_weights=use_weights, threshold=threshold, fast=fast)
+
+
+def _labels(X, labels):
+    if labels is None:
+        ya, ys = features.get_labels(X.index)
+        return ya.to_numpy(dtype=int), ys.to_numpy(dtype=int)
+    ya, ys = labels
+    out = []
+    for y in (ya, ys):
+        y = y.reindex(X.index) if isinstance(y, pd.Series) else pd.Series(np.asarray(y), index=X.index)
+        out.append(y.to_numpy(dtype=int))
+    return out[0], out[1]
+
+
+def run_final(exp_id: str = FINAL_EXP_ID, folds=None, train_fraction: float = 1.0, labels=None, save: bool = True,
+              use_weights: bool = True, threshold: str = "nested", use_connectome: bool = True,
+              use_chain: bool = True, use_ensemble: bool = True, fast: bool = False, *, overwrite: bool = False,
+              verbose: bool = True, X: pd.DataFrame | None = None, description: str | None = None) -> dict:
+    """[B] Cross-validate the final model on the train-dev children and (optionally) save the standard row.
+
+    folds : Series fold id per child (default: the 5 shared folds); any grouping works (repeated CV, leave-one-site-out).
+    train_fraction : stratified fraction of each TRAINING split actually used (learning curves); validation rows
+        are untouched. labels : (y_adhd, y_sex) used for fitting, thresholds AND scoring (permutation tests).
+    use_weights / threshold / use_connectome / use_chain / use_ensemble : the switches of final_specs.
+    fast : lighter mode for permutation tests and learning curves: the sex model's preprocessing (including the
+        tangent-space reference mean) is fitted once per outer fold, WITHOUT labels, and the inner folds only refit
+        the logistic regression (see _Shared). The outer-fold probabilities are identical to the full run; only
+        the thresholds come from the shared inner pass. With C_CACHE_DIR set, the labels-free fit is cached, so a
+        permutation of the labels costs about 1-2 minutes after the first run (results/B_phase2_freeze.md). X : optional pre-loaded feature frame of train-dev children.
+
+    Every fit sees training rows only: within an outer fold the model is refitted from scratch, and the inner folds
+    (thresholds, chain feature) are drawn from the training rows of that fold.
+    Returns {'folds': per-fold metric dicts, 'oof': OOF frame, 'row': Table 1 row, 'mean', 'sd', 'seconds',
+    'peak_mb', 'notes'}.
+    """
+    if save:
+        results.check_exp_id(exp_id)
+        results.assert_free(exp_id, overwrite)
+    spec_a, spec_s, chain, notes = _resolve(use_connectome, use_chain, use_ensemble)
+    t0 = time.time()
+    if X is None:
+        X = features.load_features(sorted(dict.fromkeys([*spec_a.blocks, *spec_s.blocks]), key=lambda b: b != "meta_clean"))
+    ya, ys = _labels(X, labels)
+    folds = features.get_folds(X.index) if folds is None else folds
+    fold_rows, oof = cross_validate_final(
+        X, ya, ys, folds, lambda: _final_model(spec_a, spec_s, chain, use_weights, threshold, fast),
+        train_fraction=train_fraction, verbose=verbose)
+    desc = description or (f"FINAL model (ADHD {spec_a.name}{' + chain' if chain else ''}; Sex {spec_s.name}; "
+                           f"2x={use_weights}, threshold={threshold})")
+    elapsed, peak = time.time() - t0, peak_memory_mb()
+    row = results.make_row(exp_id, "B", "both", desc, fold_rows,
+                           specs={"adhd": spec_a.describe(), "sex": spec_s.describe()},
+                           settings={"sample_weight": "2x" if use_weights else "none", "threshold": threshold,
+                                     "inner_splits": INNER_SPLITS if threshold != "fixed" else None,
+                                     "chain": chain, "use_connectome": use_connectome, "use_ensemble": use_ensemble,
+                                     "fast": fast, "train_fraction": train_fraction,
+                                     "labels_overridden": labels is not None, "n_train_dev": len(X),
+                                     "elapsed_seconds": round(elapsed, 1), "peak_memory_mb": round(peak, 1),
+                                     "notes": notes})
+    if save:
+        results.save_row(row, overwrite)
+        results.save_oof(exp_id, oof, overwrite)
+    return {"folds": fold_rows, "oof": oof, "row": row, "mean": row["mean"], "sd": row["sd"], "seconds": elapsed,
+            "peak_mb": peak, "notes": notes}
+
+
+def fit_final(use_weights: bool = True, threshold: str = "nested", use_connectome: bool = True,
+              use_chain: bool = True, use_ensemble: bool = True, fast: bool = False, *,
+              X: pd.DataFrame | None = None, labels=None) -> FinalModel:
+    """[B] The final model fitted on ALL train-dev children. Never loads held-out children.
+
+    The thresholds are tuned once, on the inner out-of-fold probabilities of all train-dev children (the same
+    single pass that gives the chain feature), so no held-out data is involved. The returned FinalModel has
+    ``predict(X) -> DataFrame[p_adhd, p_sex, pred_adhd, pred_sex]`` for a combined feature frame (any frame that
+    holds the blocks of ``final_blocks(...)``, for example from ``load_holdout``), plus ``t_adhd_`` / ``t_sex_``.
+    """
+    spec_a, spec_s, chain, _ = _resolve(use_connectome, use_chain, use_ensemble)
+    if X is None:
+        X = features.load_features(sorted(dict.fromkeys([*spec_a.blocks, *spec_s.blocks]), key=lambda b: b != "meta_clean"))
+    ya, ys = _labels(X, labels)
+    return _final_model(spec_a, spec_s, chain, use_weights, threshold, fast).fit(X, ya, ys)

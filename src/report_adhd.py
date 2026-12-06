@@ -83,3 +83,39 @@ def sex_subgroup_table(exp_id: str) -> pd.DataFrame:
                      "recall": recall_score(y_a[m], pred[m], zero_division=0),
                      "f1": f1_score(y_a[m], pred[m], zero_division=0), "pred_pos_rate": float(pred[m].mean())})
     return pd.DataFrame(rows)
+
+
+def sex_threshold_diagnostics(exp_ids: Sequence[str]) -> pd.DataFrame:
+    """Is a row's Sex F1 real or 'everyone female'? One line per saved row (phase 2).
+
+    Columns: exp_id, sex_f1 ('mean ± sd'), sex_acc (pooled OOF accuracy; 0.343 for the all-female prediction),
+    pred_female (share of children predicted female in the pooled OOF predictions), folds_at_floor (folds whose
+    nested Sex threshold is at the 0.20 grid floor, 'k of n'), mean_t_sex. A threshold at the floor alone does not
+    mean 'everyone female'; the predicted-female rate is the direct check.
+    """
+    from src.imbalance import THRESHOLD_GRID
+    rows = []
+    for r in results.load_rows(list(exp_ids)):
+        oof = results.load_oof(r["exp_id"])
+        _, y_s = features.get_labels(oof.index)
+        y_s = y_s.loc[oof.index].to_numpy()
+        ts = [f["t_sex"] for f in r["folds"]]
+        at_floor = sum(t <= THRESHOLD_GRID[0] + 1e-9 for t in ts)
+        rows.append({"exp_id": r["exp_id"], "sex_f1": f"{r['mean']['f1_sex']:.3f} ± {r['sd']['f1_sex']:.3f}",
+                     "sex_acc": float((oof["pred_sex"].to_numpy() == y_s).mean()),
+                     "pred_female": float(oof["pred_sex"].mean()), "folds_at_floor": f"{at_floor} of {len(ts)}",
+                     "mean_t_sex": float(np.mean(ts))})
+    return pd.DataFrame(rows)
+
+
+def table1_markdown(exp_ids: Sequence[str]) -> str:
+    """Table 1 lines (Model | ADHD F1 | Sex F1 | Project score | ADHD accuracy | Sex accuracy) as a markdown table,
+    built from the saved rows (mean ± sd over folds), without writing outputs/table1.csv."""
+    out = ["| Model | ADHD F1 (weighted) | Sex F1 (weighted) | Project score (mean of the two) | ADHD accuracy "
+           "| Sex accuracy |", "|:---|:---|:---|:---|---:|---:|"]
+    for r in results.load_rows(list(exp_ids)):
+        m, s = r["mean"], r["sd"]
+        out.append(f"| {r['exp_id']}: {r['description']} | {m['f1_adhd']:.3f} ± {s['f1_adhd']:.3f} "
+                   f"| {m['f1_sex']:.3f} ± {s['f1_sex']:.3f} | {m['score']:.3f} ± {s['score']:.3f} "
+                   f"| {m['acc_adhd']:.3f} | {m['acc_sex']:.3f} |")
+    return "\n".join(out)
