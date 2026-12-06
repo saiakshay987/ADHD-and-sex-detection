@@ -249,14 +249,23 @@ class TangentSpaceTransformer(BaseEstimator, TransformerMixin):
     metric='riemann') from the TRAINING rows only via pyriemann's TangentSpace; ``transform``
     projects any child onto that tangent plane and returns the upper-triangle (incl. diagonal)
     vector, R(R+1)/2 features.
+
+    Speed option (metric='riemann' only): ``mean_init='logeuclid'`` starts the Riemannian-mean
+    iteration from the closed-form log-Euclidean mean and ``mean_maxiter`` caps the iterations.
+    On a training fold, 3 / 5 iterations from that start land within Riemannian distance ~0.08 /
+    ~0.004 of the fully converged mean (a child is typically ~14 from it) at about 1/3 / 1/2 of
+    the cost; conn_spec uses 3. The
+    defaults (None) keep pyriemann's own estimate (Euclidean start, up to 50 iterations).
     """
 
     def __init__(self, shrinkage: float = 0.1, metric: str = "riemann", pd_floor: float = PD_FLOOR,
-                 edge_columns=None):
+                 edge_columns=None, mean_init: str | None = None, mean_maxiter: int | None = None):
         self.shrinkage = shrinkage
         self.metric = metric
         self.pd_floor = pd_floor
         self.edge_columns = edge_columns
+        self.mean_init = mean_init
+        self.mean_maxiter = mean_maxiter
 
     def _mats(self, X):
         vals, rows, cols, _ = _layout(X, self.edge_columns)
@@ -264,13 +273,34 @@ class TangentSpaceTransformer(BaseEstimator, TransformerMixin):
         return ensure_pd(C, self.pd_floor)  # only changes the few invalid (non-PD) matrices
 
     def fit(self, X, y=None):
+        self._fit_mats(X, self._mats(X))
+        return self
+
+    def _fit_mats(self, X, C):
         from pyriemann.tangentspace import TangentSpace
         self.n_features_in_ = np.shape(X)[1]
-        C = self._mats(X)
-        self.ts_ = TangentSpace(metric=self.metric).fit(C)
+        custom = self.metric == "riemann" and (self.mean_init is not None or self.mean_maxiter is not None)
+        if custom:
+            import warnings
+            from pyriemann.utils.mean import mean_logeuclid, mean_riemann
+            init = mean_logeuclid(C) if self.mean_init == "logeuclid" else None
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")      # "Convergence not reached" when capped
+                ref = mean_riemann(C, init=init, maxiter=self.mean_maxiter or 50)
+            ts = TangentSpace(metric=self.metric)
+            ts._metric_mean, ts._metric_map = "riemann", "riemann"
+            ts.reference_ = ref
+            self.ts_ = ts
+        else:
+            self.ts_ = TangentSpace(metric=self.metric).fit(C)
         self.reference_ = self.ts_.reference_
         self.n_regions_ = C.shape[-1]
         return self
+
+    def fit_transform(self, X, y=None, **fit_params):
+        C = self._mats(X)
+        self._fit_mats(X, C)
+        return self.ts_.transform(C)
 
     def transform(self, X):
         return self.ts_.transform(self._mats(X))

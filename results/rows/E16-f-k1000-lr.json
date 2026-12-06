@@ -1,0 +1,144 @@
+{
+  "exp_id": "E16-f-k1000-lr",
+  "owner": "C",
+  "focus": "sex",
+  "description": "Sex: metadata + top-1000 Fisher-z edges (ANOVA F) -> logistic regression",
+  "specs": {
+    "adhd": {
+      "name": "ref-lgbm-meta-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "LightGBM defaults on meta_clean, make_meta_pipeline(kind='tree'), native NaN"
+    },
+    "sex": {
+      "name": "lr-topk-k1000-scoref_classif-meta-sex",
+      "blocks": [
+        "meta_clean",
+        "edges_fisherz"
+      ],
+      "notes": "metadata + topk (edges_fisherz) {'k': 1000, 'score': 'f_classif', 'prefilter_k': None} -> lr {}; all fitted steps inside the pipeline"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 40.8
+  },
+  "git": {
+    "commit": "1dbe1ea1f6eaee53df95f4598326dc2c09aa9c36",
+    "dirty": true
+  },
+  "timestamp": "2026-12-06T01:54:23+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8695652173913043,
+      "f1_sex": 0.6635071090047393,
+      "score": 0.7665361631980219,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.7010309278350515,
+      "brier_adhd": 0.15925310808625415,
+      "brier_sex": 0.2358899254201219,
+      "t_adhd": 0.34,
+      "t_sex": 0.23,
+      "fit_seconds": 7.781873464584351
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8804347826086957,
+      "f1_sex": 0.6146341463414634,
+      "score": 0.7475344644750795,
+      "acc_adhd": 0.7783505154639175,
+      "acc_sex": 0.6804123711340206,
+      "brier_adhd": 0.1920275985575848,
+      "brier_sex": 0.25442725250006765,
+      "t_adhd": 0.23,
+      "t_sex": 0.2,
+      "fit_seconds": 7.279663801193237
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8780487804878049,
+      "f1_sex": 0.6509433962264151,
+      "score": 0.7644960883571099,
+      "acc_adhd": 0.7835051546391752,
+      "acc_sex": 0.6958762886597938,
+      "brier_adhd": 0.18658456584401314,
+      "brier_sex": 0.23413885001076676,
+      "t_adhd": 0.26,
+      "t_sex": 0.2,
+      "fit_seconds": 7.616166353225708
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8631578947368421,
+      "f1_sex": 0.6948356807511737,
+      "score": 0.7789967877440079,
+      "acc_adhd": 0.7422680412371134,
+      "acc_sex": 0.7319587628865979,
+      "brier_adhd": 0.17285442406980803,
+      "brier_sex": 0.21290515717754427,
+      "t_adhd": 0.23,
+      "t_sex": 0.21,
+      "fit_seconds": 7.823104381561279
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8767123287671232,
+      "f1_sex": 0.6226415094339622,
+      "score": 0.7496769191005428,
+      "acc_adhd": 0.788659793814433,
+      "acc_sex": 0.6701030927835051,
+      "brier_adhd": 0.16724885920051302,
+      "brier_sex": 0.2663745890597126,
+      "t_adhd": 0.29,
+      "t_sex": 0.2,
+      "fit_seconds": 7.571931600570679
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8735838007983541,
+    "f1_sex": 0.6493123683515508,
+    "score": 0.7614480845749524,
+    "acc_adhd": 0.7742268041237114,
+    "acc_sex": 0.6958762886597938,
+    "brier_adhd": 0.17559371115163463,
+    "brier_sex": 0.24074715483364267,
+    "t_adhd": 0.27,
+    "t_sex": 0.20800000000000002,
+    "fit_seconds": 7.614547920227051
+  },
+  "sd": {
+    "f1_adhd": 0.0070976794173711775,
+    "f1_sex": 0.032366791172266186,
+    "score": 0.012993123325010441,
+    "acc_adhd": 0.01836961822804685,
+    "acc_sex": 0.023621524200803285,
+    "brier_adhd": 0.013555691595078696,
+    "brier_sex": 0.02053259397192834,
+    "t_adhd": 0.04636809247747852,
+    "t_sex": 0.013038404810405297,
+    "fit_seconds": 0.21532520670267613
+  }
+}
