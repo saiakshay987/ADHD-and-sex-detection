@@ -638,8 +638,14 @@ def _conn_member(target: str, method: str):
     return spec, tangent, Pipeline([("pick", _Pick("tan_", keep=True))] + rest + [(name, model)])
 
 
-def late_fusion_spec(target: str, calibration: str = "isotonic") -> ModelSpec:
+def late_fusion_spec(target: str, calibration: str = "isotonic", weight: float | None = None,
+                     meta: ModelSpec | None = None, conn: ModelSpec | None = None) -> ModelSpec:
     """[C] E20 late fusion: stacking of B's metadata model and C's connectome model for ``target``.
+
+    Backward compatibility: if any of ``weight``, ``meta`` or ``conn`` is given, this returns
+    average_fusion_spec(target, weight (default 0.5), meta, conn), the probability-averaging builder
+    that late_fusion_spec was before Phase 2 (same pipeline and spec name). ensemble.fused_adhd_spec('late')
+    relies on this. ``calibration`` applies to the stacking version only.
 
     Members (each calibrated with isotonic regression, cv=3, final step only as in
     calibration.calibrated, so the 2x weights still reach the model):
@@ -666,6 +672,8 @@ def late_fusion_spec(target: str, calibration: str = "isotonic") -> ModelSpec:
     connectome features) and level with it for sex: +0.005 over best_sex_spec(), less than one fold SD,
     so best_sex_spec() was not changed. Expect about 1.5 min per fit (one tangent fit + 6 member fits).
     """
+    if weight is not None or meta is not None or conn is not None:
+        return average_fusion_spec(target, 0.5 if weight is None else weight, meta=meta, conn=conn)
     from sklearn.ensemble import StackingClassifier
     from sklearn.model_selection import StratifiedKFold
     from src.ensemble import SWPipeline
