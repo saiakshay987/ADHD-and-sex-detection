@@ -4,7 +4,9 @@
   E21-conn   connectome only: models_sex.best_connectome_spec('adhd') and ('sex')
   E21-early  metadata + connectome in one model: best_sex_spec() for Sex_F; for ADHD the C early-fusion
              spec named in results/C_phase1_summary.md / C_phase2_summary.md, else best_adhd_spec()
-  E21-late   models_sex.late_fusion_spec for both targets, only if the function exists (else skipped)
+  E21-late   models_sex.average_fusion_spec for both targets (probability average of the metadata model and the
+             connectome model, weight 0.5). models_sex.late_fusion_spec is now C's stacking spec = row E20-late;
+             run_cv cannot pass the 2x weights through a StackingClassifier (it raises), so it cannot be an E21 row.
 
 Resumable: a row whose results/rows/<id>.json exists is skipped. Run from the repo root:
     python -m experiments.A.E21_modality_ablation [E21-meta E21-conn ...]
@@ -44,11 +46,11 @@ ROWS = {
 
 
 def late_row():
-    fn = getattr(models_sex, "late_fusion_spec", None)
+    fn = getattr(models_sex, "average_fusion_spec", None)
     if fn is None:
         return None
-    return ("Modality ablation, late fusion (models_sex.late_fusion_spec, both targets)",
-            lambda: (fn("adhd"), fn("sex")))
+    return ("Modality ablation, late fusion by probability averaging (models_sex.average_fusion_spec, weight 0.5, "
+            "both targets)", lambda: (fn("adhd"), fn("sex")))
 
 
 def main(ids=None):
@@ -57,7 +59,7 @@ def main(ids=None):
     if late is not None:
         rows["E21-late"] = late
     else:
-        print("[E21-late] SKIPPED: models_sex.late_fusion_spec does not exist", flush=True)
+        print("[E21-late] SKIPPED: models_sex.average_fusion_spec does not exist", flush=True)
     for exp_id in (ids or list(rows)):
         if exp_id not in rows:
             print(f"[{exp_id}] unknown or unavailable, skipping", flush=True)
