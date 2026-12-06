@@ -544,14 +544,7 @@ def final_blocks(use_connectome: bool = True, use_chain: bool = True, use_ensemb
 
 
 def _final_model(spec_a, spec_s, chain, use_weights, threshold, fast):
-    if fast:
-        spec_s = _fast_spec(spec_s)
     return FinalModel(spec_a, spec_s, use_chain=chain, use_weights=use_weights, threshold=threshold, fast=fast)
-
-
-def _fast_spec(spec):
-    """Fast mode keeps the spec unchanged (see FinalModel: one shared preprocessing fit)."""
-    return spec
 
 
 def _labels(X, labels):
@@ -577,8 +570,10 @@ def run_final(exp_id: str = FINAL_EXP_ID, folds=None, train_fraction: float = 1.
         are untouched. labels : (y_adhd, y_sex) used for fitting, thresholds AND scoring (permutation tests).
     use_weights / threshold / use_connectome / use_chain / use_ensemble : the switches of final_specs.
     fast : lighter mode for permutation tests and learning curves: the sex model's preprocessing (including the
-        tangent-space reference mean) is fitted once per outer fold, labels-free, and the inner folds only refit the
-        logistic regression (see FinalModel / _Shared). X : optional pre-loaded feature frame of train-dev children.
+        tangent-space reference mean) is fitted once per outer fold, WITHOUT labels, and the inner folds only refit
+        the logistic regression (see _Shared). The outer-fold probabilities are identical to the full run; only
+        the thresholds come from the shared inner pass. With C_CACHE_DIR set, the labels-free fit is cached, so a
+        permutation of the labels costs about 1-2 minutes after the first run (results/B_phase2_freeze.md). X : optional pre-loaded feature frame of train-dev children.
 
     Every fit sees training rows only: within an outer fold the model is refitted from scratch, and the inner folds
     (thresholds, chain feature) are drawn from the training rows of that fold.

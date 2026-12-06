@@ -1,0 +1,70 @@
+{
+  "exp_id": "FINAL",
+  "choice": {
+    "adhd": "et",
+    "sex": "tangent",
+    "chain": false,
+    "late_weight": 0.9,
+    "vote_fused": null
+  },
+  "adhd": {
+    "name": "adhd-et-base",
+    "blocks": [
+      "meta_clean"
+    ],
+    "notes": "et on meta_clean, features=base, class_weight=None, params={'n_estimators': 300, 'max_depth': 5, 'min_samples_leaf': 20, 'max_features': 0.3231025526244519}",
+    "chain": false
+  },
+  "sex": {
+    "name": "lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-meta-sex",
+    "blocks": [
+      "meta_clean",
+      "edges_raw"
+    ],
+    "notes": "metadata + tangent (edges_raw) {'shrinkage': 0.2, 'mean_maxiter': 3} -> lr {'C': 0.01}; all fitted steps inside the pipeline"
+  },
+  "switches": {
+    "use_weights": true,
+    "threshold": "nested",
+    "use_connectome": true,
+    "use_chain": true,
+    "use_ensemble": true
+  },
+  "sample_weight": "2x female-ADHD",
+  "threshold_mode": "nested",
+  "thresholds": {
+    "per_fold_t_adhd": [
+      0.45,
+      0.48,
+      0.51,
+      0.47,
+      0.5
+    ],
+    "per_fold_t_sex": [
+      0.2,
+      0.25,
+      0.2,
+      0.2,
+      0.21
+    ],
+    "fit_final_t_adhd": 0.5,
+    "fit_final_t_sex": 0.22,
+    "grid": "0.20..0.80 step 0.01, weighted F1, inner StratifiedKFold(4, SEED) on the joint label"
+  },
+  "seeds": {
+    "SEED": 42,
+    "N_JOBS": 4,
+    "inner_splits": 4,
+    "n_folds": 5
+  },
+  "chain_calibration": "sigmoid (Platt) on inner out-of-fold P(female)",
+  "notes": [
+    "use_chain=True but the final configuration has no chain: ignored"
+  ],
+  "git": {
+    "commit": "a3f9f6943f062cbc3fc371440e0a427d579b969b",
+    "dirty": false
+  },
+  "row": "results/rows/FINAL.json",
+  "oof": "results/oof/FINAL.csv"
+}

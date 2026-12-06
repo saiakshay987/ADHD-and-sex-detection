@@ -1,0 +1,72 @@
+{
+  "adhd": {
+    "chosen": "et",
+    "row": "E19-nochain",
+    "best": "fused-late",
+    "best_row": "E19-fused-late",
+    "table": [
+      {
+        "kind": "et",
+        "row": "E19-nochain",
+        "mean": 0.8847860106280274,
+        "sd": 0.010842891716144496
+      },
+      {
+        "kind": "chain",
+        "row": "E19-chain",
+        "mean": 0.8848117116843717,
+        "sd": 0.011071376063431188
+      },
+      {
+        "kind": "fused-early",
+        "row": "E19-fused-early",
+        "mean": 0.847630008180326,
+        "sd": 0.005799934732447886
+      },
+      {
+        "kind": "fused-late",
+        "row": "E19-fused-late",
+        "mean": 0.8858542290551069,
+        "sd": 0.013395313263988835
+      },
+      {
+        "kind": "vote",
+        "row": "E24-full",
+        "mean": 0.8828420352411296,
+        "sd": 0.0067020523734107945
+      }
+    ],
+    "best_mean": 0.8858542290551069,
+    "best_sd": 0.013395313263988835,
+    "threshold_for_simpler": 0.8724589157911181
+  },
+  "sex": {
+    "chosen": "tangent",
+    "row": "E19-nochain",
+    "best": "late",
+    "best_row": "E19-sex-late",
+    "table": [
+      {
+        "kind": "tangent",
+        "row": "E19-nochain",
+        "mean": 0.7467626381246906,
+        "sd": 0.021108821968797917
+      },
+      {
+        "kind": "late",
+        "row": "E19-sex-late",
+        "mean": 0.747246808196963,
+        "sd": 0.02990080353050643
+      },
+      {
+        "kind": "vote",
+        "row": "E24-full",
+        "mean": 0.73929825483841,
+        "sd": 0.021408578704392556
+      }
+    ],
+    "best_mean": 0.747246808196963,
+    "best_sd": 0.02990080353050643,
+    "threshold_for_simpler": 0.7173460046664566
+  }
+}
