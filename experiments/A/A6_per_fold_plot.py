@@ -1,10 +1,12 @@
-"""A6 draft: per-fold project scores of representative rows."""
-from experiments.A.common import best_row
+"""A6 draft: per-fold project scores of representative rows (all-positive baseline, Phase 1 anchors, E21)."""
+from src import results
 from src.config import FIG_DIR
 from src.plots import plot_per_fold
 
-IDS = ["E02", "E03", "E17-lr-median", "E17-lgbm-native", "E29-lr-isotonic", "E29-lgbm-isotonic"]
+IDS = ["E02-allpos", "E03", "E11-nested", "E14-best-lr-C0.01", "E21-meta", "E21-conn", "E21-early"]
 
 if __name__ == "__main__":
-    plot_per_fold(IDS, FIG_DIR / "A" / "per_fold_draft.png")
-    print("saved outputs/figures/A/per_fold_draft.png for", IDS)
+    ids = [i for i in IDS if results.row_path(i).exists()]
+    skipped = sorted(set(IDS) - set(ids))
+    plot_per_fold(ids, FIG_DIR / "A" / "per_fold_draft.png")
+    print("saved outputs/figures/A/per_fold_draft.png for", ids, "| skipped (no row):", skipped)

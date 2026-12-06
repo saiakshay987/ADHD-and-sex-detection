@@ -1,0 +1,143 @@
+{
+  "exp_id": "E21-conn",
+  "owner": "A",
+  "focus": "both",
+  "description": "Modality ablation, connectome only: best_connectome_spec for both targets (tangent -> LR)",
+  "specs": {
+    "adhd": {
+      "name": "lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-conn-adhd",
+      "blocks": [
+        "edges_raw"
+      ],
+      "notes": "tangent (edges_raw) {'shrinkage': 0.2, 'mean_maxiter': 3} -> lr {'C': 0.01}; all fitted steps inside the pipeline"
+    },
+    "sex": {
+      "name": "lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-conn-sex",
+      "blocks": [
+        "edges_raw"
+      ],
+      "notes": "tangent (edges_raw) {'shrinkage': 0.2, 'mean_maxiter': 3} -> lr {'C': 0.01}; all fitted steps inside the pipeline"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "2x",
+    "threshold": "nested",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": 4,
+    "elapsed_seconds": 2249.3
+  },
+  "git": {
+    "commit": "98310ac2cc78e7b8cba51ae430d8750b9695c715",
+    "dirty": true
+  },
+  "timestamp": "2026-12-06T21:59:38+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8501228501228502,
+      "f1_sex": 0.7354260089686099,
+      "score": 0.79277442954573,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.7474226804123711,
+      "brier_adhd": 0.2461013468708662,
+      "brier_sex": 0.15836264534818426,
+      "t_adhd": 0.26,
+      "t_sex": 0.21,
+      "fit_seconds": 683.3119559288025
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8501228501228502,
+      "f1_sex": 0.7889908256880734,
+      "score": 0.8195568379054619,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.788659793814433,
+      "brier_adhd": 0.25218336339336084,
+      "brier_sex": 0.1654618526666053,
+      "t_adhd": 0.24,
+      "t_sex": 0.23,
+      "fit_seconds": 336.8376681804657
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8472906403940886,
+      "f1_sex": 0.721030042918455,
+      "score": 0.7841603416562718,
+      "acc_adhd": 0.6804123711340206,
+      "acc_sex": 0.7061855670103093,
+      "brier_adhd": 0.27048763389350544,
+      "brier_sex": 0.1522555553321826,
+      "t_adhd": 0.24,
+      "t_sex": 0.2,
+      "fit_seconds": 404.3626067638397
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8493827160493828,
+      "f1_sex": 0.7417840375586855,
+      "score": 0.7955833768040341,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.7783505154639175,
+      "brier_adhd": 0.22957219457397204,
+      "brier_sex": 0.1509295763392884,
+      "t_adhd": 0.28,
+      "t_sex": 0.2,
+      "fit_seconds": 416.17748403549194
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8514851485148515,
+      "f1_sex": 0.723404255319149,
+      "score": 0.7874447019170002,
+      "acc_adhd": 0.6907216494845361,
+      "acc_sex": 0.7061855670103093,
+      "brier_adhd": 0.248292585018146,
+      "brier_sex": 0.17072283597909105,
+      "t_adhd": 0.2,
+      "t_sex": 0.2,
+      "fit_seconds": 406.8633017539978
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8496808410408047,
+    "f1_sex": 0.7421270340905946,
+    "score": 0.7959039375656997,
+    "acc_adhd": 0.6855670103092784,
+    "acc_sex": 0.7453608247422681,
+    "brier_adhd": 0.2493274247499701,
+    "brier_sex": 0.1595464931330703,
+    "t_adhd": 0.244,
+    "t_sex": 0.20800000000000002,
+    "fit_seconds": 449.5106033325195
+  },
+  "sd": {
+    "f1_adhd": 0.001536896805269842,
+    "f1_sex": 0.02755386465017264,
+    "score": 0.013953735940383986,
+    "acc_adhd": 0.003644880315394562,
+    "acc_sex": 0.03884833748745723,
+    "brier_adhd": 0.014642902953241875,
+    "brier_sex": 0.008495773102666047,
+    "t_adhd": 0.02966479394838266,
+    "t_sex": 0.013038404810405297,
+    "fit_seconds": 134.46792699357266
+  }
+}
