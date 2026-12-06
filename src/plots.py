@@ -1,4 +1,4 @@
-"""[A] Figures: project-score bars, per-fold scores, calibration curves and the learning curve.
+"""[A] Figures: project-score bars, per-fold scores, calibration curves, the learning curve and the ablation bars.
 
 All figures are matplotlib PNGs with one restrained palette (the reference categorical order),
 thin marks, a recessive grid and labelled axes. Each function saves to ``path`` when given and
@@ -136,4 +136,26 @@ def plot_learning_curve(curve: pd.DataFrame, path=None):
     ax.set_ylabel("Weighted F1 on the fixed validation fold", color=INK2, fontsize=9)
     ax.legend(frameon=False, fontsize=8, labelcolor=INK2, loc="lower right")
     _save(fig, path)
+    return fig
+
+
+def plot_ablation(items: dict, path=None):
+    """Project score (mean over the 5 folds, +/- 1 SD) of named variants. ``items`` maps a label to a per-fold
+    DataFrame with a 'score' column; the bars keep the dict order. Returns the figure."""
+    labels = list(items)
+    mean = np.array([float(items[k]["score"].mean()) for k in labels])
+    sd = np.array([float(items[k]["score"].std(ddof=1)) for k in labels])
+    fig, ax = plt.subplots(figsize=(max(5.0, 1.1 * len(labels) + 1.5), 4.0), facecolor=SURFACE)
+    _style(ax)
+    x = np.arange(len(labels))
+    ax.bar(x, mean, width=0.6, color=[SERIES[0] if k == "FINAL" else SERIES[1] if k != labels[-1] else INK2
+                                      for k in labels], zorder=2)
+    ax.errorbar(x, mean, yerr=sd, fmt="none", ecolor=INK, elinewidth=1.0, capsize=3, zorder=3)
+    for xi, m in zip(x, mean):
+        ax.text(xi, 0.02, f"{m:.3f}", ha="center", va="bottom", fontsize=8, color=SURFACE, zorder=4)
+    ax.set_xticks(x, labels, rotation=20, ha="right")
+    ax.set_ylabel("Project score (mean weighted F1)", color=INK2, fontsize=9)
+    ax.set_ylim(0, min(1.0, float(np.max(mean + sd)) * 1.12 + 0.02))
+    _save(fig, path)
+    plt.close(fig)
     return fig

@@ -4,8 +4,8 @@
 Each pair is (label, a, b); the difference is a - b (positive: a is better). A pair is skipped, and
 recorded as such with the missing id, when a row it needs does not exist yet. "best X" is the saved row
 whose id starts with X and which has the highest mean project score. "best single row" for the
-E24-full test is the highest-scoring row that is not an ensemble or chain row (ids starting E19, E20,
-E24, E25). p_holm is the Holm adjustment over the pairs that were run. Rerun after new rows land.
+E24-full test is the highest-scoring row that is not an ensemble, chain or final-model row (ids starting
+E19, E20, E24, E25, FINAL). p_holm is the Holm adjustment over the pairs that were run. Rerun after new rows land.
 
     python -m experiments.A.A8_key_tests
 """
@@ -18,7 +18,7 @@ from src import results
 from src.analysis import corrected_paired_ttest
 from src.config import RESULTS_DIR
 
-ENSEMBLE_PREFIXES = ("E19", "E20", "E24", "E25")
+ENSEMBLE_PREFIXES = ("E19", "E20", "E24", "E25", "FINAL")   # FINAL is the frozen model chosen from these rows
 
 
 def _best(rows: dict, prefix: str, exclude=()):
@@ -52,6 +52,11 @@ def pair_list(rows: dict):
         ("E21-early vs E21-meta", "E21-early", "E21-meta", need("E21-early", "E21-meta")),
         ("E21-conn vs E21-meta", "E21-conn", "E21-meta", need("E21-conn", "E21-meta")),
         ("E21-early vs E21-conn", "E21-early", "E21-conn", need("E21-early", "E21-conn")),
+        # Phase 2b: late fusion against early fusion, and the frozen final model against the ensemble row and
+        # against E21-early (the same two models run through run_cv: this pair only measures harness differences).
+        ("E21-late vs E21-early", "E21-late", "E21-early", need("E21-late", "E21-early")),
+        ("FINAL vs E24-full", "FINAL", "E24-full", need("FINAL", "E24-full")),
+        ("FINAL vs E21-early", "FINAL", "E21-early", need("FINAL", "E21-early")),
     ]
     return out
 
