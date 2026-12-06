@@ -626,3 +626,272 @@ def fit_final(use_weights: bool = True, threshold: str = "nested", use_connectom
         X = features.load_features(sorted(dict.fromkeys([*spec_a.blocks, *spec_s.blocks]), key=lambda b: b != "meta_clean"))
     ya, ys = _labels(X, labels)
     return _final_model(spec_a, spec_s, chain, use_weights, threshold, fast).fit(X, ya, ys)
+
+
+# --------------------------------------------------------------------------------------
+# Submission
+# --------------------------------------------------------------------------------------
+def check_submission(sub: pd.DataFrame, sample_path=None) -> dict:
+    """Checks of a submission frame against the format (and, if the file exists, the sample submission).
+
+    Always: columns, unique ids, 0/1 integer values, no id from the labelled children (train-dev or held-out).
+    Only when ``sample_path`` (default config.SAMPLE_SUBMISSION_PATH) exists: same row count, same id set and the
+    same column names as the sample. Returns {check: bool or None}; None = could not be checked.
+    """
+    from src.config import SAMPLE_SUBMISSION_PATH, TARGET_ADHD, TARGET_SEX
+    from src.cv import load_holdout_ids
+    sample_path = SAMPLE_SUBMISSION_PATH if sample_path is None else sample_path
+    cols = [ID_COL, TARGET_ADHD, TARGET_SEX]
+    labelled = features._read("labels", "train").index
+    out = {"columns_are_participant_id_ADHD_Outcome_Sex_F": list(sub.columns) == cols,
+           "ids_unique": bool(sub[ID_COL].is_unique),
+           "values_are_0_1_integers": bool(all(pd.api.types.is_integer_dtype(sub[c]) and sub[c].isin([0, 1]).all()
+                                               for c in cols[1:])),
+           "no_labelled_child_in_submission": not bool(set(sub[ID_COL].astype(str)) & (set(labelled) | set(load_holdout_ids())))}
+    from pathlib import Path
+    if Path(sample_path).exists():
+        s = pd.read_excel(sample_path)
+        out["sample_columns_equal"] = list(s.columns) == cols
+        out["sample_row_count_equal"] = len(s) == len(sub)
+        out["sample_ids_equal"] = set(s[ID_COL].astype(str)) == set(sub[ID_COL].astype(str))
+        out["same_order_as_sample"] = list(s[ID_COL].astype(str)) == list(sub[ID_COL].astype(str))
+    else:
+        out.update({k: None for k in ("sample_columns_equal", "sample_row_count_equal", "sample_ids_equal",
+                                      "same_order_as_sample")})
+    return out
+
+
+def make_submission(path="outputs/submission.csv", fast: bool = False, **switches) -> pd.DataFrame:
+    """[B] Fit the final model on all train-dev children and predict the Kaggle TEST children.
+
+    Writes ``path`` (columns participant_id, ADHD_Outcome, Sex_F; 0/1 integers) in the order of the test feature
+    files, or in the sample submission's order if that file exists. Uses ``fit_final(**switches)`` (the held-out
+    children are never loaded) and ``features.load_features(blocks, split='test')`` for the test children.
+    Returns the submission frame.
+    """
+    from pathlib import Path
+
+    from src.config import ROOT_DIR, SAMPLE_SUBMISSION_PATH, TARGET_ADHD, TARGET_SEX
+    model = fit_final(fast=fast, **switches)
+    blocks = final_blocks(**{k: v for k, v in switches.items() if k in ("use_connectome", "use_chain", "use_ensemble")})
+    X_test = features.load_features(blocks, split="test")
+    pred = model.predict(X_test)
+    sub = pd.DataFrame({ID_COL: X_test.index.astype(str), TARGET_ADHD: pred["pred_adhd"].to_numpy(dtype=int),
+                        TARGET_SEX: pred["pred_sex"].to_numpy(dtype=int)})
+    if Path(SAMPLE_SUBMISSION_PATH).exists():
+        order = pd.read_excel(SAMPLE_SUBMISSION_PATH)[ID_COL].astype(str)
+        sub = sub.set_index(ID_COL).loc[order].reset_index()
+    else:                                    # the order of the cached test file (features sorts by id)
+        raw_order = features._read(blocks[0], "test").index.astype(str)
+        sub = sub.set_index(ID_COL).loc[raw_order].reset_index()
+    out = Path(path) if Path(path).is_absolute() else ROOT_DIR / path
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sub.to_csv(out, index=False)
+    sub.attrs["model"] = model
+    return sub
+
+
+# --------------------------------------------------------------------------------------
+# E45: per-sex ADHD thresholds
+# --------------------------------------------------------------------------------------
+def tune_persex_thresholds(y_adhd, pred_female, p_adhd, weights, grid=THRESHOLD_GRID):
+    """Two ADHD thresholds (predicted-female group, predicted-male group) maximising the OVERALL weighted ADHD F1.
+
+    The project F1 is computed over all children, so the two thresholds are searched jointly on the grid (weighted
+    true/false positives and false negatives of each group are tabulated once per threshold). Ties go to the pair
+    closest to 0.5. Returns (t_female, t_male, best_f1). A group with no children keeps the threshold 0.5.
+    """
+    y, p, w = np.asarray(y_adhd, dtype=int), np.asarray(p_adhd, dtype=float), np.asarray(weights, dtype=float)
+    f = np.asarray(pred_female, dtype=bool)
+    grid = np.asarray(grid)
+
+    def counts(m):
+        pred = p[m][None, :] >= grid[:, None]                   # (thresholds, children)
+        yy, ww = y[m][None, :], w[m][None, :]
+        return ((pred & (yy == 1)) * ww).sum(1), ((pred & (yy == 0)) * ww).sum(1), ((~pred & (yy == 1)) * ww).sum(1)
+
+    tpf, fpf, fnf = counts(f)
+    tpm, fpm, fnm = counts(~f)
+    TP, FP, FN = tpf[:, None] + tpm[None, :], fpf[:, None] + fpm[None, :], fnf[:, None] + fnm[None, :]
+    F1 = np.divide(2 * TP, 2 * TP + FP + FN, out=np.zeros_like(TP), where=(2 * TP + FP + FN) > 0)
+    best = np.argwhere(np.isclose(F1, F1.max()))
+    dist = np.abs(grid[best[:, 0]] - 0.5) + np.abs(grid[best[:, 1]] - 0.5)
+    i, j = best[int(np.argmin(dist))]
+    t_f = float(grid[i]) if f.any() else 0.5
+    t_m = float(grid[j]) if (~f).any() else 0.5
+    return t_f, t_m, float(F1[i, j])
+
+
+class PerSexFinalModel(FinalModel):
+    """FinalModel whose ADHD decision uses one threshold for children PREDICTED female and one for children predicted
+    male. The predicted sex is p_sex >= the tuned sex threshold (the true sex is never used). Both ADHD thresholds
+    are tuned on the same inner out-of-fold probabilities of the training rows that give the FINAL thresholds, with the
+    2x metric weights. Probabilities and sex predictions are identical to FinalModel; only pred_adhd changes."""
+
+    def fit(self, X, y_adhd, y_sex):
+        super().fit(X, y_adhd, y_sex)
+        ya, ys = np.asarray(y_adhd, dtype=int), np.asarray(y_sex, dtype=int)
+        pred_f = self.oof_["p_sex"].to_numpy() >= self.t_sex_
+        self.t_adhd_female_, self.t_adhd_male_, _ = tune_persex_thresholds(
+            ya, pred_f, self.oof_["p_adhd"].to_numpy(), sample_weights(ya, ys))
+        return self
+
+    def predict(self, X) -> pd.DataFrame:
+        out = super().predict(X)
+        t = np.where(out["pred_sex"].to_numpy() == 1, self.t_adhd_female_, self.t_adhd_male_)
+        out["pred_adhd"] = (out["p_adhd"].to_numpy() >= t).astype(int)
+        return out
+
+
+def persex_cv(exp_id: str, description: str, overwrite: bool = False, verbose: bool = True) -> dict:
+    """E45-persex: the FINAL configuration (best_adhd_spec + best_sex_spec, no chain, 2x, nested) with per-sex ADHD
+    thresholds. Same folds. The fold's ADHD F1 / accuracy / score are computed from the per-row predictions; t_adhd
+    in the row is the mean of the two thresholds (t_adhd_female / t_adhd_male are stored as extra fold fields)."""
+    from src.metrics import score_components
+    results.assert_free(exp_id, overwrite)
+    t0 = time.time()
+    spec_a, spec_s = models_adhd.best_adhd_spec(), models_sex.best_sex_spec()
+    X = features.load_features(sorted(dict.fromkeys([*spec_a.blocks, *spec_s.blocks]), key=lambda b: b != "meta_clean"))
+    ya, ys = (s.to_numpy(dtype=int) for s in features.get_labels(X.index))
+    folds = features.get_folds(X.index)
+    fold_rows, parts = [], []
+    for tr, va in cv.iter_folds(X.index, folds):
+        k, t1 = int(folds.loc[X.index[va[0]]]), time.time()
+        m = PerSexFinalModel(spec_a, spec_s, use_chain=False, use_weights=True, threshold="nested").fit(X.iloc[tr], ya[tr], ys[tr])
+        out = m.predict(X.iloc[va])
+        fm = results.fold_metrics(ya[va], ys[va], out["p_adhd"], out["p_sex"], (m.t_adhd_female_ + m.t_adhd_male_) / 2,
+                                  m.t_sex_, fit_seconds=time.time() - t1, fold=k, n_train=len(tr), n_valid=len(va),
+                                  t_adhd_female=m.t_adhd_female_, t_adhd_male=m.t_adhd_male_,
+                                  t_adhd_single=m.t_adhd_, pred_female_rate=float(out["pred_sex"].mean()),
+                                  sex_threshold_at_floor=bool(m.t_sex_ <= THRESHOLD_GRID[0] + 1e-9))
+        sc = score_components(ya[va], ys[va], out["pred_adhd"], out["pred_sex"])      # 0/1 predictions, per-sex routing
+        fm.update(f1_adhd=sc["f1_adhd"], score=sc["score"], acc_adhd=float((out["pred_adhd"].to_numpy() == ya[va]).mean()))
+        fold_rows.append(fm)
+        parts.append(pd.DataFrame({ID_COL: X.index[va], "fold": k, **out.reset_index(drop=True).to_dict("series")}))
+        if verbose:
+            print(f"  fold {k}: ADHD F1 {fm['f1_adhd']:.3f}  Sex F1 {fm['f1_sex']:.3f}  t_adhd female/male "
+                  f"{m.t_adhd_female_:.2f}/{m.t_adhd_male_:.2f} (single {m.t_adhd_:.2f})  ({fm['fit_seconds']:.0f} s)", flush=True)
+    oof = pd.concat(parts, ignore_index=True).sort_values(ID_COL, ignore_index=True)
+    row = results.make_row(exp_id, "B", "both", description, fold_rows,
+                           specs={"adhd": spec_a.describe(), "sex": spec_s.describe()},
+                           settings={"sample_weight": "2x", "threshold": "nested", "inner_splits": INNER_SPLITS,
+                                     "persex_adhd_thresholds": True, "chain": False, "n_train_dev": len(X),
+                                     "elapsed_seconds": round(time.time() - t0, 1)})
+    results.save_row(row, overwrite)
+    results.save_oof(exp_id, oof, overwrite)
+    return row
+
+
+# --------------------------------------------------------------------------------------
+# E25-full: out-of-fold stacking over the members of E24-full
+# --------------------------------------------------------------------------------------
+STACK_SPLITS = 4
+
+
+class _Member:
+    """One stack member on the rows given: its preprocessing (every step before the final model; all of them are
+    unsupervised for the specs used here) is fitted ONCE, without labels, like ``_Shared``; the stack and calibration
+    folds only refit the final model on rows of the transformed matrix. The tangent-space fit is the cached one of
+    fast mode, so the stack costs no new Riemannian fit."""
+
+    def __init__(self, spec, X):
+        self.pre, self.final = _split_pipeline(spec.fresh())
+        self.Z = _arr(self.pre.fit_transform(X))
+
+    def transform(self, X):
+        return _arr(self.pre.transform(X))
+
+
+def _calibrated(est):
+    from sklearn.calibration import CalibratedClassifierCV
+    return CalibratedClassifierCV(clone(est), method="sigmoid", cv=3)
+
+
+def _fit_stack(members, y, w, rows):
+    """Stack fitted on ``rows`` (positions into the member matrices): StratifiedKFold(STACK_SPLITS, SEED) gives the
+    out-of-fold probabilities of the sigmoid-calibrated members; a LogisticRegression meta-learner (with the 2x weights)
+    is fitted on them; the members are then refitted on all ``rows``. Returns (members' fitted estimators, meta)."""
+    yr, wr = y[rows], None if w is None else w[rows]
+    P = np.full((len(rows), len(members)), np.nan)
+    for a, b in StratifiedKFold(STACK_SPLITS, shuffle=True, random_state=SEED).split(np.zeros(len(rows)), yr):
+        for i, m in enumerate(members):
+            est = _fit_weighted(_calibrated(m.final), m.Z[rows[a]], yr[a], None if wr is None else wr[a])
+            P[b, i] = est.predict_proba(m.Z[rows[b]])[:, 1]
+    meta = LogisticRegression(max_iter=1000, random_state=SEED).fit(P, yr, sample_weight=wr)
+    return [_fit_weighted(_calibrated(m.final), m.Z[rows], yr, wr) for m in members], meta
+
+
+def _stack_predict(ests, meta, Zs):
+    return meta.predict_proba(np.column_stack([e.predict_proba(Z)[:, 1] for e, Z in zip(ests, Zs)]))[:, 1]
+
+
+def _stack_target(specs, X, y, w, splits):
+    """(predict function X -> P(class 1), out-of-fold probabilities over ``splits`` or None) of the stack of ``specs``."""
+    members = [_Member(s, X) for s in specs]
+    oof = None
+    if splits is not None:
+        oof = np.full(len(y), np.nan)
+        for itr, iva in splits:
+            ests, meta = _fit_stack(members, y, w, itr)
+            oof[iva] = _stack_predict(ests, meta, [m.Z[iva] for m in members])
+    ests, meta = _fit_stack(members, y, w, np.arange(len(y)))
+    return (lambda Xe: _stack_predict(ests, meta, [m.transform(Xe) for m in members])), oof
+
+
+class StackFinalModel(FinalModel):
+    """FinalModel with a stack per target (``adhd_specs`` / ``sex_specs``: lists of ModelSpec, no chain), same inner
+    folds, 2x weights and nested thresholds. Each member's preprocessing is fitted once per fit() call on the rows
+    given (labels-free); everything supervised (members, calibration, meta-learner, thresholds) is refitted per stack."""
+
+    def __init__(self, adhd_specs, sex_specs, use_weights: bool = True, threshold: str = "nested"):
+        super().__init__(adhd_specs[0], sex_specs[0], use_chain=False, use_weights=use_weights, threshold=threshold)
+        self.adhd_specs, self.sex_specs = list(adhd_specs), list(sex_specs)
+
+    def fit(self, X, y_adhd, y_sex):
+        ya, ys = np.asarray(y_adhd, dtype=int), np.asarray(y_sex, dtype=int)
+        w_metric = sample_weights(ya, ys)
+        w = w_metric if self.use_weights else None
+        tuned = self.threshold != "fixed"
+        splits = _inner_splits(ya, ys) if tuned else None
+        self.sex_proba_, p_s_in = _stack_target(self.sex_specs, X, ys, w, splits)
+        self.adhd_proba_, p_a_in = _stack_target(self.adhd_specs, X, ya, w, splits)
+        if self.threshold == "fixed":
+            self.t_adhd_, self.t_sex_ = 0.5, 0.5
+        elif self.threshold == "joint":
+            self.t_adhd_, self.t_sex_, _ = tune_joint_thresholds(ya, ys, p_a_in, p_s_in)
+        else:
+            self.t_adhd_ = tune_threshold(ya, p_a_in, w_metric)[0]
+            self.t_sex_ = tune_threshold(ys, p_s_in, w_metric)[0]
+        self.oof_ = (pd.DataFrame({"p_adhd": p_a_in, "p_sex": p_s_in}, index=X.index) if tuned else None)
+        return self
+
+    def predict(self, X) -> pd.DataFrame:
+        p_s, p_a = self.sex_proba_(X), self.adhd_proba_(X)
+        return pd.DataFrame({"p_adhd": p_a, "p_sex": p_s, "pred_adhd": (p_a >= self.t_adhd_).astype(int),
+                             "pred_sex": (p_s >= self.t_sex_).astype(int)}, index=X.index)
+
+
+def stack_cv(exp_id: str, description: str, n_adhd: int = 3, n_sex_meta: int = 1, overwrite: bool = False,
+             verbose: bool = True) -> dict:
+    """E25-full: the members of E24-full (e24_full_specs) combined by out-of-fold stacking instead of equal-weight
+    voting, on the shared folds with 2x weights and nested thresholds. Saves the standard row."""
+    results.assert_free(exp_id, overwrite)
+    t0 = time.time()
+    adhd = voting_members("adhd", n_adhd)
+    sex = [models_sex.best_sex_spec(), *voting_members("sex", n_sex_meta)]
+    blocks = sorted(dict.fromkeys(b for s in [*adhd, *sex] for b in s.blocks), key=lambda b: b != "meta_clean")
+    X = features.load_features(blocks)
+    ya, ys = features.get_labels(X.index)
+    folds = features.get_folds(X.index)
+    fold_rows, oof = cross_validate_final(X, ya, ys, folds, lambda: StackFinalModel(adhd, sex), verbose=verbose)
+    row = results.make_row(exp_id, "B", "both", description, fold_rows,
+                           specs={"adhd": {"name": "stack-" + "+".join(s.name for s in adhd),
+                                           "blocks": blocks, "notes": "OOF stack, see description"},
+                                  "sex": {"name": "stack-" + "+".join(s.name for s in sex),
+                                          "blocks": blocks, "notes": "OOF stack, see description"}},
+                           settings={"sample_weight": "2x", "threshold": "nested", "inner_splits": INNER_SPLITS,
+                                     "stack_splits": STACK_SPLITS, "n_train_dev": len(X),
+                                     "elapsed_seconds": round(time.time() - t0, 1)})
+    results.save_row(row, overwrite)
+    results.save_oof(exp_id, oof, overwrite)
+    return row

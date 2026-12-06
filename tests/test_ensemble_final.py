@@ -152,3 +152,31 @@ def test_run_final_options(monkeypatch, tmp_path):
                              verbose=False, threshold="fixed")
     assert all(f["n_train"] < 0.5 * N for f in sub["folds"])
     assert {f["t_adhd"] for f in sub["folds"]} == {0.5}
+
+
+def test_stack_never_sees_validation_rows_and_predicts():
+    X, ya, ys, folds = make_data()
+
+    def make():
+        STATE["fold"] += 1
+        return ensemble.StackFinalModel([spec("a1"), spec("a2")], [spec("s1"), spec("s2")])
+    fr, oof = ensemble.cross_validate_final(X, ya, ys, folds, make)
+    assert len(fr) == 5 and len(oof) == N and oof[["p_adhd", "p_sex"]].notna().all().all()
+    for k, seen in STATE["fits"]:
+        assert not (seen & set(X.index[folds.to_numpy() == k]))
+    assert {k for k, _ in STATE["fits"]} == set(range(5))
+
+
+def test_persex_thresholds_maximise_overall_f1():
+    from src.metrics import weighted_f1
+    rng = np.random.default_rng(3)
+    n = 300
+    y = (rng.random(n) < 0.7).astype(int)
+    p = np.clip(0.5 * y + rng.normal(0.3, 0.2, n), 0, 1)
+    f = rng.random(n) < 0.4
+    w = np.where(rng.random(n) < 0.1, 2.0, 1.0)
+    t_f, t_m, best = ensemble.tune_persex_thresholds(y, f, p, w)
+    pred = np.where(f, p >= t_f, p >= t_m).astype(int)
+    assert abs(weighted_f1(y, pred, w) - best) < 1e-12
+    single = max(weighted_f1(y, (p >= t).astype(int), w) for t in THRESHOLD_GRID)
+    assert best >= single - 1e-12                       # two thresholds can only match or beat one
