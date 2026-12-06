@@ -48,7 +48,7 @@ Caveats for reading these: "best X" is the highest mean project score among rows
 
 ## Notes on reproducibility
 
-- A tangent-space cache (`C_CACHE_DIR`) was used for E21-conn and E21-early; the first attempt wrote it to the `/tmp` tmpfs, which filled up and killed the run. The run was restarted with the cache under `~/.cache` (outside the repo) and deleted afterwards. E21-meta was kept from the first attempt (it finished before the failure). Cached fits are the same function outputs, so the numbers are unaffected.
+- A tangent-space cache (`C_CACHE_DIR`) was used for E21-conn and E21-early; the first attempt wrote it to the `/tmp` tmpfs, which filled up and killed the run. The run was restarted with the cache under `~/prml_cache/c_cache` (outside the repo); the cache was not deleted and is reused by the Phase 2b runs. E21-meta was kept from the first attempt (it finished before the failure). Cached fits are the same function outputs, so the numbers are unaffected.
 - The row JSONs of **E21-conn and E21-early record `git.dirty = true`**: while they ran I created further scripts under `experiments/A/` (paired tests, figure drafts, report), which were still uncommitted. Their commit is `98310ac`, which holds the E21 script they ran; the E21 script itself was committed first as required, and E21-meta records a clean tree. The dirty flag does not reflect any change to code those rows used. Rerunning them (about 50 min) would give a clean record; say if you want that.
 
 ## Rows still missing for the final Table 1 and the paired tests

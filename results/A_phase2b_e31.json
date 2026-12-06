@@ -1,0 +1,14 @@
+{
+ "seconds": 226.00741243362427,
+ "mode": "full",
+ "mean_nested": 0.8168784392039987,
+ "sd_nested": 0.014384835084827506,
+ "mean_joint": 0.8168784392039987,
+ "sd_joint": 0.014384835084827506,
+ "diff_joint_minus_nested": 0.0,
+ "stop": false,
+ "folds_same_thresholds": 5,
+ "folds_same_objective": 5,
+ "rows_same_thresholds_and_scores": true,
+ "verdict": "nested and joint agree (difference below 1 SD)"
+}

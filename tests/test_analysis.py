@@ -1,6 +1,8 @@
 """Analysis helpers on synthetic data only (no real labels, no held-out children)."""
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -173,3 +175,51 @@ def test_drift_table_reads_eda_summary(tmp_path):
     p.write_text(json.dumps(js))
     t = analysis.drift_table(p)
     assert list(t["test"]) == ["ks", "chi2", "adversarial_auc"] and len(t) == 3
+
+
+# ---- cv_fn hook and checkpoints (used to run the analyses on the frozen final model) ----
+def _cv_fn(spec):
+    from src.cv import cross_validate_specs
+
+    def fn(X, ya, ys, folds):
+        return cross_validate_specs(X, ya, ys, folds, spec, spec, sample_weight="2x", threshold="fixed")
+    return fn
+
+
+def test_cv_fn_gives_the_same_results_as_the_specs():
+    s, d = _lr_spec(), _synth_data()
+    a = analysis.permutation_test(s, s, n_perm=3, threshold="fixed", data=d, seed=5)
+    b = analysis.permutation_test(None, None, n_perm=3, data=d, seed=5, cv_fn=_cv_fn(s))
+    drop = lambda r: {k: v for k, v in r.items() if k not in ("threshold", "sample_weight")}  # noqa: E731
+    assert drop(a) == drop(b)
+    r1 = analysis.repeated_cv(s, s, n_repeats=2, threshold="fixed", data=d)
+    r2 = analysis.repeated_cv(None, None, n_repeats=2, data=d, cv_fn=_cv_fn(s))
+    pd.testing.assert_frame_equal(r1.drop(columns="fit_seconds"), r2.drop(columns="fit_seconds"))
+    l1 = analysis.leave_one_site_out(s, s, threshold="fixed", data=d)
+    l2 = analysis.leave_one_site_out(None, None, data=d, cv_fn=_cv_fn(s))
+    pd.testing.assert_frame_equal(l1.drop(columns="fit_seconds"), l2.drop(columns="fit_seconds"))
+    p1, _ = analysis.learning_curve_project(s, s, sizes=(0.5, 1.0), threshold="fixed", data=d)
+    p2, _ = analysis.learning_curve_project(None, None, sizes=(0.5, 1.0), data=d, cv_fn=_cv_fn(s))
+    pd.testing.assert_frame_equal(p1, p2)
+
+
+def test_permutation_checkpoint_resumes_to_the_same_answer(tmp_path):
+    s, d = _lr_spec(), _synth_data()
+    full = analysis.permutation_test(s, s, n_perm=5, threshold="fixed", data=d, seed=2)
+    ck = tmp_path / "perm.json"
+    analysis.permutation_test(s, s, n_perm=5, threshold="fixed", data=d, seed=2, checkpoint=ck)
+    saved = json.loads(ck.read_text())
+    saved["null"] = {k: v[:2] for k, v in saved["null"].items()}        # pretend it stopped after 2 permutations
+    ck.write_text(json.dumps(saved))
+    resumed = analysis.permutation_test(s, s, n_perm=5, threshold="fixed", data=d, seed=2, checkpoint=ck)
+    assert resumed == full
+
+
+def test_repeated_cv_checkpoint_skips_finished_repeats(tmp_path):
+    s, d = _lr_spec(), _synth_data()
+    ck = tmp_path / "rep.csv"
+    full = analysis.repeated_cv(s, s, n_repeats=3, threshold="fixed", data=d, seed=9, checkpoint=ck)
+    part = pd.read_csv(ck)
+    part[part["repeat"] < 2].to_csv(ck, index=False)                    # pretend repeat 2 never finished
+    again = analysis.repeated_cv(s, s, n_repeats=3, threshold="fixed", data=d, seed=9, checkpoint=ck)
+    pd.testing.assert_frame_equal(full.drop(columns="fit_seconds"), again.drop(columns="fit_seconds"))
