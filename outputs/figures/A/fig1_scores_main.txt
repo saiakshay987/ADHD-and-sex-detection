@@ -1,0 +1,1 @@
+Project score of 14 experiments, mean over the 5 shared cross-validation folds of the training-development children (bars) with +/- 1 SD over folds (error bars). The score is the mean of the weighted F1 for ADHD and for Sex_F (female-ADHD children weigh 2). Highest mean: E20-late (0.819).
