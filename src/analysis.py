@@ -37,6 +37,18 @@ def load_cv_data(*specs, extra_blocks: Sequence[str] = ()):
     return X, ya.to_numpy(), ys.to_numpy(), features.get_folds(X.index)
 
 
+def _spec_cv(spec_adhd, spec_sex, **kw):
+    """The default cross-validation function: ``fn(X, y_adhd, y_sex, folds) -> (fold rows, OOF)`` for two specs.
+
+    Every analysis below takes an optional ``cv_fn`` with this signature instead, so the same permutation,
+    repeated-CV, leave-one-site-out and learning-curve code can run any model (for example the frozen final
+    model of ``src.ensemble``) without changing it.
+    """
+    def fn(X, ya, ys, folds):
+        return cross_validate_specs(X, ya, ys, folds, spec_adhd, spec_sex, **kw)
+    return fn
+
+
 def _fold_frame(fold_rows) -> pd.DataFrame:
     return pd.DataFrame(fold_rows)
 
@@ -82,7 +94,7 @@ def bootstrap_ci(y_adhd, y_sex, p_adhd, p_sex, n: int = 1000, seed: int = SEED, 
 # --------------------------------------------------------------------------------------
 def permutation_test(spec_adhd, spec_sex, n_perm: int = 100, *, sample_weight: str = "2x",
                      threshold: str = "nested", data=None, seed: int = SEED,
-                     verbose: bool = False) -> dict:
+                     verbose: bool = False, cv_fn=None, checkpoint=None) -> dict:
     """Label-permutation test of the cross-validated scores on the train-dev children.
 
     Each permutation shuffles the (ADHD, Sex_F) label PAIR across children (the joint label structure,
@@ -92,23 +104,38 @@ def permutation_test(spec_adhd, spec_sex, n_perm: int = 100, *, sample_weight: s
     (mean over folds). The smallest possible p is 1 / (n_perm + 1).
 
     data : optional (X, y_adhd, y_sex, folds) (default: the train-dev metadata/blocks of the specs).
+    cv_fn : optional ``fn(X, y_adhd, y_sex, folds) -> (fold rows, OOF)`` used instead of the two specs (the specs
+        may then be None when ``data`` is given). checkpoint : optional JSON path; the observed scores and the null
+        scores so far are written after every permutation and a rerun with the same seed continues from there.
     """
     X, ya, ys, folds = data if data is not None else load_cv_data(spec_adhd, spec_sex)
-    kw = dict(sample_weight=sample_weight, threshold=threshold)
+    run = cv_fn or _spec_cv(spec_adhd, spec_sex, sample_weight=sample_weight, threshold=threshold)
 
     def cv_means(a, s):
-        rows, _ = cross_validate_specs(X, a, s, folds, spec_adhd, spec_sex, **kw)
+        rows, _ = run(X, a, s, folds)
         df = _fold_frame(rows)
         return {m: float(df[m].mean()) for m in METRICS}
 
-    observed = cv_means(ya, ys)
+    ck = Path(checkpoint) if checkpoint else None
+    saved = json.loads(ck.read_text()) if ck is not None and ck.exists() else None
+    if saved is not None and (saved["seed"] != seed or saved["n_perm"] != n_perm):
+        saved = None
+    observed = saved["observed"] if saved else cv_means(ya, ys)
     rng = np.random.default_rng(seed)
     null = {m: np.empty(n_perm) for m in METRICS}
+    done = len(saved["null"][METRICS[0]]) if saved else 0
+    for m in METRICS:
+        null[m][:done] = saved["null"][m] if saved else []
     for b in range(n_perm):
         perm = rng.permutation(len(ya))
+        if b < done:
+            continue
         res = cv_means(ya[perm], ys[perm])
         for m in METRICS:
             null[m][b] = res[m]
+        if ck is not None:
+            ck.write_text(json.dumps({"seed": seed, "n_perm": n_perm, "observed": observed,
+                                      "null": {m: null[m][:b + 1].tolist() for m in METRICS}}))
         if verbose and (b + 1) % 10 == 0:
             print(f"  permutation {b + 1}/{n_perm}", flush=True)
     return {"observed": observed,
@@ -168,33 +195,44 @@ def corrected_paired_ttest(exp_id_a: str, exp_id_b: str, metric: str = "score") 
 # E40: repeated CV, E42: leave-one-site-out, E47: learning curve
 # --------------------------------------------------------------------------------------
 def repeated_cv(spec_adhd, spec_sex, n_repeats: int = 5, *, sample_weight: str = "2x",
-                threshold: str = "nested", data=None, seed: int = SEED, verbose: bool = False
-                ) -> pd.DataFrame:
+                threshold: str = "nested", data=None, seed: int = SEED, verbose: bool = False,
+                cv_fn=None, checkpoint=None) -> pd.DataFrame:
     """RepeatedStratifiedKFold(5, n_repeats) on the joint 4-group label (NOT the shared folds).
 
     Returns one row per (repeat, fold) with the fold metrics. Not a Table 1 row.
+    Note: with the default ``seed`` (SEED, the seed of the shared folds) repeat 0 is the shared 5-fold partition;
+    pass another seed for folds that are all new. cv_fn : see ``permutation_test``. checkpoint : optional CSV path;
+    finished repeats are written there and skipped on a rerun with the same seed and splits.
     """
     X, ya, ys, _ = data if data is not None else load_cv_data(spec_adhd, spec_sex)
     group = joint_group(ya, ys)
+    run = cv_fn or _spec_cv(spec_adhd, spec_sex, sample_weight=sample_weight, threshold=threshold)
+    ck = Path(checkpoint) if checkpoint else None
+    prev = pd.read_csv(ck) if ck is not None and ck.exists() else None
+    have = set(prev["repeat"].astype(int)) if prev is not None else set()
     rskf = RepeatedStratifiedKFold(n_splits=N_FOLDS, n_repeats=n_repeats, random_state=seed)
-    out, fold_of, rep = [], np.full(len(ya), -1), 0
+    out, fold_of, rep = ([prev] if prev is not None else []), np.full(len(ya), -1), 0
     for i, (_, va) in enumerate(rskf.split(np.zeros(len(ya)), group)):
         fold_of[va] = i % N_FOLDS
         if (i + 1) % N_FOLDS == 0:
+            if rep in have:
+                rep, fold_of = rep + 1, np.full(len(ya), -1)
+                continue
             folds = pd.Series(fold_of.copy(), index=X.index, name="fold")
-            rows, _ = cross_validate_specs(X, ya, ys, folds, spec_adhd, spec_sex,
-                                           sample_weight=sample_weight, threshold=threshold)
+            rows, _ = run(X, ya, ys, folds)
             df = _fold_frame(rows)
             df.insert(0, "repeat", rep)
             out.append(df)
+            if ck is not None:
+                pd.concat(out, ignore_index=True).to_csv(ck, index=False)
             if verbose:
                 print(f"  repeat {rep}: score {df['score'].mean():.3f}", flush=True)
             rep, fold_of = rep + 1, np.full(len(ya), -1)
-    return pd.concat(out, ignore_index=True)
+    return pd.concat(out, ignore_index=True).sort_values(["repeat", "fold"], ignore_index=True)
 
 
 def leave_one_site_out(spec_adhd, spec_sex, *, sample_weight: str = "2x", threshold: str = "nested",
-                       data=None) -> pd.DataFrame:
+                       data=None, cv_fn=None) -> pd.DataFrame:
     """Leave-one-site-out CV: the study site is used ONLY to form the folds.
 
     Each site in turn is the validation set and the other sites are the training set. Returns one row
@@ -207,8 +245,8 @@ def leave_one_site_out(spec_adhd, spec_sex, *, sample_weight: str = "2x", thresh
     if site.isna().any():
         raise ValueError("study site has missing values")
     folds = pd.Series(site.astype(int).to_numpy(), index=X.index, name="fold")
-    rows, _ = cross_validate_specs(X, ya, ys, folds, spec_adhd, spec_sex, sample_weight=sample_weight,
-                                   threshold=threshold)
+    run = cv_fn or _spec_cv(spec_adhd, spec_sex, sample_weight=sample_weight, threshold=threshold)
+    rows, _ = run(X, ya, ys, folds)
     df = _fold_frame(rows).rename(columns={"fold": "site"})
     cnt = pd.DataFrame({"site": folds.to_numpy(), "adhd": ya, "female": ys}).groupby("site").agg(
         n_adhd=("adhd", "sum"), n_female=("female", "sum"))
@@ -217,7 +255,8 @@ def leave_one_site_out(spec_adhd, spec_sex, *, sample_weight: str = "2x", thresh
 
 def learning_curve_project(spec_adhd, spec_sex, sizes: Sequence[float] = (0.2, 0.4, 0.6, 0.8, 1.0), *,
                            sample_weight: str = "2x", threshold: str = "nested", data=None,
-                           seed: int = SEED, verbose: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+                           seed: int = SEED, verbose: bool = False, cv_fn=None
+                           ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Project score against training-set size on the shared 5 folds.
 
     For every outer fold the validation fold stays fixed and the training rows (the other 4 folds) are
@@ -228,7 +267,7 @@ def learning_curve_project(spec_adhd, spec_sex, sizes: Sequence[float] = (0.2, 0
     """
     X, ya, ys, folds = data if data is not None else load_cv_data(spec_adhd, spec_sex)
     group = joint_group(ya, ys)
-    kw = dict(sample_weight=sample_weight, threshold=threshold)
+    run = cv_fn or _spec_cv(spec_adhd, spec_sex, sample_weight=sample_weight, threshold=threshold)
     rows = []
     for k in sorted(folds.unique()):
         val = np.flatnonzero((folds == k).to_numpy())
@@ -238,7 +277,7 @@ def learning_curve_project(spec_adhd, spec_sex, sizes: Sequence[float] = (0.2, 0
                                                           random_state=seed)[0]
             keep = np.concatenate([val, sub])
             f2 = pd.Series(np.r_[np.zeros(len(val), int), np.ones(len(sub), int)], index=X.index[keep])
-            fr, _ = cross_validate_specs(X.iloc[keep], ya[keep], ys[keep], f2, spec_adhd, spec_sex, **kw)
+            fr, _ = run(X.iloc[keep], ya[keep], ys[keep], f2)
             m = fr[0]
             rows.append({"frac": float(frac), "fold": int(k), "n_train": len(sub), "n_valid": len(val),
                          **{c: m[c] for c in METRICS}})
