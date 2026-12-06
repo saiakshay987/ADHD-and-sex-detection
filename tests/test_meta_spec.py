@@ -127,3 +127,15 @@ def test_recommended_lgbm_is_calibrated_and_fits():
                           CalibratedClassifierCV)
     with pytest.raises(ValueError):
         recommended_meta_spec("adhd", "svm")
+
+
+@pytest.mark.parametrize("target,model", [("adhd", "lr"), ("sex", "lgbm")])
+def test_recommended_meta_spec_drops_site_columns(target, model):
+    assert RECOMMENDED_META[model]["drop_site"] is True
+    X, y = synth_meta()
+    spec = recommended_meta_spec(target, model, calibrate=False)
+    assert "-nosite-" in spec.name
+    est = spec.fresh().fit(X, y)
+    names = list(est.named_steps["meta"].get_feature_names_out())
+    for c in ("Basic_Demos_Study_Site", "MRI_Track_Scan_Location", "Basic_Demos_Enroll_Year"):
+        assert not any(c in n for n in names), c

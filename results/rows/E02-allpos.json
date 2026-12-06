@@ -1,0 +1,143 @@
+{
+  "exp_id": "E02-allpos",
+  "owner": "A",
+  "focus": "both",
+  "description": "Baseline: predict every child ADHD and female",
+  "specs": {
+    "adhd": {
+      "name": "dummy-all-positive-adhd",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "constant positive"
+    },
+    "sex": {
+      "name": "dummy-all-positive-sex",
+      "blocks": [
+        "meta_clean"
+      ],
+      "notes": "constant positive"
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "n_jobs": 4,
+    "n_folds": 5,
+    "sample_weight": "none",
+    "threshold": "fixed",
+    "fixed_thresholds": [
+      0.5,
+      0.5
+    ],
+    "extra_features": [],
+    "n_train_dev": 970,
+    "inner_splits": null,
+    "elapsed_seconds": 0.4
+  },
+  "git": {
+    "commit": "e938e6fcc4c494cc4147d7a871c326e69b1dcafc",
+    "dirty": false
+  },
+  "timestamp": "2026-12-06T11:22:33+05:30",
+  "folds": [
+    {
+      "fold": 0,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8501228501228502,
+      "f1_sex": 0.6275659824046921,
+      "score": 0.7388444162637711,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.34536082474226804,
+      "brier_adhd": 0.31443298969072164,
+      "brier_sex": 0.654639175257732,
+      "t_adhd": 0.5,
+      "t_sex": 0.5,
+      "fit_seconds": 0.051515817642211914
+    },
+    {
+      "fold": 1,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8501228501228502,
+      "f1_sex": 0.6275659824046921,
+      "score": 0.7388444162637711,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.34536082474226804,
+      "brier_adhd": 0.31443298969072164,
+      "brier_sex": 0.654639175257732,
+      "t_adhd": 0.5,
+      "t_sex": 0.5,
+      "fit_seconds": 0.010617494583129883
+    },
+    {
+      "fold": 2,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8501228501228502,
+      "f1_sex": 0.6235294117647059,
+      "score": 0.736826130943778,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.3402061855670103,
+      "brier_adhd": 0.31443298969072164,
+      "brier_sex": 0.6597938144329897,
+      "t_adhd": 0.5,
+      "t_sex": 0.5,
+      "fit_seconds": 0.01372528076171875
+    },
+    {
+      "fold": 3,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8501228501228502,
+      "f1_sex": 0.6235294117647059,
+      "score": 0.736826130943778,
+      "acc_adhd": 0.6855670103092784,
+      "acc_sex": 0.3402061855670103,
+      "brier_adhd": 0.31443298969072164,
+      "brier_sex": 0.6597938144329897,
+      "t_adhd": 0.5,
+      "t_sex": 0.5,
+      "fit_seconds": 0.01802229881286621
+    },
+    {
+      "fold": 4,
+      "n_train": 776,
+      "n_valid": 194,
+      "f1_adhd": 0.8472906403940886,
+      "f1_sex": 0.6275659824046921,
+      "score": 0.7374283113993904,
+      "acc_adhd": 0.6804123711340206,
+      "acc_sex": 0.34536082474226804,
+      "brier_adhd": 0.31958762886597936,
+      "brier_sex": 0.654639175257732,
+      "t_adhd": 0.5,
+      "t_sex": 0.5,
+      "fit_seconds": 0.012042760848999023
+    }
+  ],
+  "mean": {
+    "f1_adhd": 0.8495564081770979,
+    "f1_sex": 0.6259513541486975,
+    "score": 0.7377538811628976,
+    "acc_adhd": 0.6845360824742268,
+    "acc_sex": 0.34329896907216495,
+    "brier_adhd": 0.3154639175257732,
+    "brier_sex": 0.656701030927835,
+    "t_adhd": 0.5,
+    "t_sex": 0.5,
+    "fit_seconds": 0.021184730529785156
+  },
+  "sd": {
+    "f1_adhd": 0.0012666026960094026,
+    "f1_sex": 0.0022109207944835023,
+    "score": 0.0010254231104204253,
+    "acc_adhd": 0.0023052247190719403,
+    "acc_sex": 0.002823312152088475,
+    "brier_adhd": 0.0023052247190719403,
+    "brier_sex": 0.002823312152088475,
+    "t_adhd": 0.0,
+    "t_sex": 0.0,
+    "fit_seconds": 0.017181831216613652
+  }
+}
