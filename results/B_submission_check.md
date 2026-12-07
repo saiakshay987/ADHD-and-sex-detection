@@ -51,3 +51,20 @@ Counts to quote:
 |---|---|---|---|
 | TEST predictions (frozen model) | 304 | 269 (0.885) | 120 (0.395) |
 | Train-dev labels | 970 | 664 (0.685) | 333 (0.343) |
+
+## Regeneration from the scored model (branch exp/B-kaggle)
+
+After the held-out scoring (`results/HOLDOUT_LOCK.txt`) the submission was regenerated with `ensemble.make_submission()`
+(`fit_final()` default switches on the 970 train-dev children, warm tangent cache). The model code is the code A scored:
+`src/ensemble.py` and `results/FINAL_CONFIG.json` have the same content as in the lock (their sha256 in the lock are the hashes of the
+committed LF text; the Windows working copy has CRLF line endings, which changes the hash of the file on disk). No fitted-model file was
+saved by A, so the model was refitted. A scored on Linux (scikit-learn 1.9.1) with fit_final thresholds ADHD 0.49 and Sex 0.22 and used the
+frozen 0.50 and 0.22; on this machine (Windows, scikit-learn 1.7.2) fit_final tunes 0.50 and 0.22, equal to the frozen values.
+
+* Rows whose ADHD or Sex label differs from the earlier `outputs/submission.csv`: 0 of 304. The new file is byte-identical to it (sha256
+  `f9f86775a0b6edd13df27bc385d52cf0782c8158dddc7f7c3d3d4d67de4ddb28`), so `outputs/submission.csv` was not changed.
+* The earlier file stored labels only, so its probabilities cannot be compared. Two fits made in this check give test probabilities that differ by at
+  most 3.3e-16 (ADHD) and 1.1e-16 (Sex).
+* `check_submission` against `data/raw/SAMPLE_SUBMISSION.xlsx`: all eight checks pass (columns, unique ids, 0/1 integers, no labelled child,
+  sample columns, row count, id set, order).
+* Wall-clock time of one regeneration with a warm cache: 78 s including imports (a second fit and predict took 77 s).
