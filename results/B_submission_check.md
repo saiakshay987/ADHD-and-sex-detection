@@ -24,3 +24,30 @@ Predicted rates next to the training rates:
 | TEST predictions (304)              |  0.885 |    0.395 |
 
 The predicted ADHD rate is far above the prevalence already out-of-fold (the weighted F1 rewards predicting ADHD, and the control children are the hardest to separate); the female rate is also above the prevalence. The Phase 1 summary notes that the competition test children come from a different site and period, so the test rates need not match the training rates.
+
+## Check against SAMPLE_SUBMISSION.xlsx
+
+`data/raw/SAMPLE_SUBMISSION.xlsx` (sheet `Sheet1`, 304 rows) was available for this check, so the "not checked" entries above no
+longer apply. `outputs/submission.csv` was compared with it by `ensemble.check_submission` and by an independent read of both
+files. Nothing in `src/` or `outputs/` was changed.
+
+| Check | Result |
+|---|---|
+| row count | pass (304 and 304) |
+| exact set of participant_id values | pass (the two sets are equal) |
+| row order follows the sample file | pass (ids equal element by element, in order) |
+| column names and their order | pass (participant_id, ADHD_Outcome, Sex_F in both) |
+| dtypes | pass (ADHD_Outcome and Sex_F are int64, values only 0 and 1) |
+| no missing values | pass |
+| no duplicate ids | pass |
+| no surrounding whitespace in ids | pass |
+| no labelled child (train-dev or held-out) in the submission | pass |
+
+The CSV has no index column. Its line endings are CRLF (Windows default).
+
+Counts to quote:
+
+| Set | Children | Predicted / true ADHD | Predicted / true female |
+|---|---|---|---|
+| TEST predictions (frozen model) | 304 | 269 (0.885) | 120 (0.395) |
+| Train-dev labels | 970 | 664 (0.685) | 333 (0.343) |
