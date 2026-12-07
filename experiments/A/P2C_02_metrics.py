@@ -5,7 +5,7 @@
 Reads outputs/heldout_predictions.csv (the labels are in it; no feature or label is loaded again), and writes
 results/A_table2.md, results/A_table2.csv, results/A_heldout_subgroups.csv, results/A_heldout_metrics.json,
 outputs/figures/A/heldout_confusion_{adhd,sex}.png and outputs/figures/A/heldout_subgroups.png.
-It appends the final score to the lock file. The thresholds are not used here: the saved hard predictions are scored.
+It fills the final score into the lock file only while it still reads 'pending' (it is untouched now). The thresholds are not used here: the saved hard predictions are scored.
 """
 from __future__ import annotations
 
@@ -75,35 +75,21 @@ def main():
     fig_dir.mkdir(parents=True, exist_ok=True)
     (res_dir / "A_heldout_metrics.json").write_text(json.dumps(m, indent=1))
 
-    # Table 2
-    rows = [
-        {"row": "FINAL, held-out (243 children, scored once)", "project_score": model["score"],
-         "ci95_lo": ci["score"]["lo"], "ci95_hi": ci["score"]["hi"], "f1_adhd": model["f1_adhd"], "f1_sex": model["f1_sex"], "n": len(df)},
-        {"row": "FINAL, cross-validated (970 train-dev children, 5 folds, mean ± SD)", "project_score": cv["mean"]["score"],
-         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": cv["mean"]["f1_adhd"], "f1_sex": cv["mean"]["f1_sex"], "n": 970,
-         "sd_project_score": cv["sd"]["score"], "sd_f1_adhd": cv["sd"]["f1_adhd"], "sd_f1_sex": cv["sd"]["f1_sex"]},
-        {"row": "All-positive baseline, held-out (every child ADHD and female)", "project_score": base["score"],
-         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": base["f1_adhd"], "f1_sex": base["f1_sex"], "n": len(df)},
-        {"row": "All-positive baseline, cross-validated (E02-allpos)", "project_score": allpos["mean"]["score"],
-         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": allpos["mean"]["f1_adhd"], "f1_sex": allpos["mean"]["f1_sex"], "n": 970,
-         "sd_project_score": allpos["sd"]["score"], "sd_f1_adhd": allpos["sd"]["f1_adhd"], "sd_f1_sex": allpos["sd"]["f1_sex"]}]
-    t2 = pd.DataFrame(rows)
+    # Table 2 (shared code with run_all.ipynb: src.run_all_helpers); scores, accuracies and confusion-matrix counts to 3 decimals
+    from src import run_all_helpers as H
+    t2 = H.table2_from_predictions(df, cfg)
     t2.to_csv(res_dir / "A_table2.csv", index=False)
     md = ["# Table 2: held-out score of the frozen final model", "",
           f"Single scoring of the {len(df)} held-out children with the model fitted on the 970 train-dev children "
           "(`results/FINAL_CONFIG.json`; thresholds ADHD 0.50, Sex 0.22). Project score = mean of the positive-class F1 for ADHD and "
-          "Sex_F, female-ADHD children weigh 2. CI = 95% percentile bootstrap of the children (1000 resamples, seed 42).", "",
-          "| Row | Project score | 95% CI | ADHD F1 | Sex F1 | n |", "|---|---|---|---|---|---|",
-          f"| FINAL, held-out | **{model['score']:.3f}** | [{ci['score']['lo']:.3f}, {ci['score']['hi']:.3f}] | {model['f1_adhd']:.3f} | {model['f1_sex']:.3f} | {len(df)} |",
-          f"| FINAL, cross-validated (5 folds, mean ± SD) | {cv['mean']['score']:.3f} ± {cv['sd']['score']:.3f} | | "
-          f"{cv['mean']['f1_adhd']:.3f} ± {cv['sd']['f1_adhd']:.3f} | {cv['mean']['f1_sex']:.3f} ± {cv['sd']['f1_sex']:.3f} | 970 |",
-          f"| All-positive baseline, held-out | {base['score']:.3f} | | {base['f1_adhd']:.3f} | {base['f1_sex']:.3f} | {len(df)} |",
-          f"| All-positive baseline, cross-validated (E02-allpos) | {allpos['mean']['score']:.3f} ± {allpos['sd']['score']:.3f} | | "
-          f"{allpos['mean']['f1_adhd']:.3f} ± {allpos['sd']['f1_adhd']:.3f} | {allpos['mean']['f1_sex']:.3f} ± {allpos['sd']['f1_sex']:.3f} | 970 |", "",
+          "Sex_F, female-ADHD children weigh 2; accuracies are unweighted. CI = 95% percentile bootstrap of the children (1000 resamples, seed 42). "
+          "The numbers are read from the saved `outputs/heldout_predictions.csv`; nothing was scored again.", "",
+          *H.table2_markdown(t2), "",
           f"Held-out composition: {m['n_adhd']} ADHD, {m['n_female']} female, {m['n_female_adhd']} female-ADHD children.",
           f"Bootstrap CI of the female-ADHD recall: {ci['female_adhd_recall']['estimate']:.3f} "
           f"[{ci['female_adhd_recall']['lo']:.3f}, {ci['female_adhd_recall']['hi']:.3f}].", ""]
     (res_dir / "A_table2.md").write_text("\n".join(md))
+    assert round(float(t2.loc[0, "project_score"]), 3) == round(model["score"], 3)
 
     # confusion matrices
     cm_a = plot_confusion(ya, pa, "ADHD_Outcome, held-out (243 children)", fig_dir / "heldout_confusion_adhd.png", ("no ADHD", "ADHD"))
@@ -150,7 +136,8 @@ def main():
         txt = lock_path.read_text().replace("final_project_score: pending",
                                             f"final_project_score: {model['score']:.4f} (ADHD F1 {model['f1_adhd']:.4f}, Sex F1 {model['f1_sex']:.4f}; "
                                             f"95% CI [{ci['score']['lo']:.4f}, {ci['score']['hi']:.4f}]; all-positive baseline {base['score']:.4f})")
-        lock_path.write_text(txt)
+        if txt != lock_path.read_text():          # the lock is only touched while the score is still pending
+            lock_path.write_text(txt)
 
 
 if __name__ == "__main__":

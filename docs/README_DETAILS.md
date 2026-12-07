@@ -9,7 +9,7 @@ PRML course Project
 1. `pip install -r requirements.txt`
 2. Put the Kaggle files in `data/raw/` (see `../data/README.md`).
 3. Open `run_all.ipynb` and run all cells top to bottom.
-4. Outputs (submission.csv, table1.csv, holdout_ids.csv, run_log.txt) appear in `outputs/`.
+4. Outputs (table1.csv, table1_main.csv, table2.csv, submission.csv, figures/, run_log.txt) appear in `outputs/`; scratch files (holdout_ids.csv, predictions, extra figures) in `outputs/run_all/`.
 
 Seed: `SEED = 42` (set in `src/config.py`).
 

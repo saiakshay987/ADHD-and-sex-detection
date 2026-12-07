@@ -105,6 +105,8 @@ E27-pls50: Sex: metadata + PLS-50 scores of Fisher-z edges (fitted per fold) -> 
 "E53-bag: Sex: BaggingClassifier(LR C=1, 50 estimators, max_features=0.1) on Fisher-z edges only (no metadata)",0.874 ± 0.007,0.714 ± 0.029,0.794 ± 0.014,0.774,0.673
 "E54-gp: Sex: GaussianProcessClassifier (RBF, kernel fitted) on metadata + PCA-100 of Fisher-z edges; sample_weight='none' because GPC.fit takes no sample weights",0.870 ± 0.008,0.696 ± 0.017,0.783 ± 0.011,0.768,0.589
 "FINAL: FINAL model (ADHD adhd-et-base; Sex lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-meta-sex; 2x=True, threshold=nested)",0.885 ± 0.011,0.747 ± 0.021,0.816 ± 0.014,0.780,0.753
+FINAL-fixedthr: Ablation of FINAL: fixed 0.5 thresholds for both targets instead of nested tuning; everything else as FINAL,0.886 ± 0.011,0.593 ± 0.062,0.739 ± 0.026,0.785,0.772
+"FINAL-noweights: Ablation of FINAL: no 2x female-ADHD sample weights (use_weights=False); everything else as FINAL, nested thresholds",0.887 ± 0.014,0.745 ± 0.015,0.816 ± 0.011,0.784,0.765
 "PPB-lgbm-group: LightGBM, metadata, median by scan location; 2x weights, nested thresholds, both targets",0.879 ± 0.011,0.551 ± 0.031,0.715 ± 0.013,0.776,0.529
 "PPB-lgbm-iterative: LightGBM, metadata, IterativeImputer; 2x weights, nested thresholds, both targets",0.873 ± 0.010,0.589 ± 0.044,0.731 ± 0.026,0.770,0.552
 "PPB-lgbm-knn: LightGBM, metadata, KNN imputation (k=5); 2x weights, nested thresholds, both targets",0.878 ± 0.007,0.563 ± 0.018,0.721 ± 0.011,0.776,0.526

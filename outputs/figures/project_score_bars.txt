@@ -1,0 +1,1 @@
+The final model reaches a cross-validated project score of 0.816 against 0.738 for predicting every child ADHD and female (dotted line), and the best other row (E21-early, 0.817) is within one fold SD of it.
