@@ -1,0 +1,1 @@
+The tuned thresholds and the connectome carry the final model's cross-validated score of 0.816 (fixed 0.5 thresholds lose 0.076, removing the connectome loses 0.054), whereas removing the 2x sample weights changes it by only 0.000, less than one fold SD.

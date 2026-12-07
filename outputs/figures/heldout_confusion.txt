@@ -1,0 +1,1 @@
+On the 243 held-out children the final model finds 163 of 167 ADHD children and 58 of 83 girls, but it labels 27 of 160 boys as female and 44 of 76 children without ADHD as ADHD (rows true class, columns prediction).
