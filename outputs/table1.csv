@@ -1,0 +1,137 @@
+Model,ADHD F1 (weighted),Sex F1 (weighted),Project score (mean of the two),ADHD accuracy,Sex accuracy
+"C-best-sex-recmeta: best_sex_spec with A's recommended metadata preprocessing (lr: median, one-hot, standard, site columns dropped) + tangent a=0.2 -> LR C=0.01",0.874 ± 0.007,0.747 ± 0.021,0.810 ± 0.012,0.774,0.753
+"CONN-pca-adhd: ADHD connectome only: pca -> lr {""n_components"": 100} (config of E13-pca100), no metadata",0.850 ± 0.001,0.561 ± 0.047,0.705 ± 0.024,0.685,0.533
+"CONN-pca-sex: Sex connectome only: pca -> lr {""n_components"": 100} (config of E13-pca100), no metadata",0.874 ± 0.007,0.668 ± 0.014,0.771 ± 0.008,0.774,0.567
+"CONN-tangent-adhd: ADHD connectome only: tangent -> lr {""shrinkage"": 0.2, ""C"": 0.01} (config of E14-best-lr-C0.01), no metadata",0.850 ± 0.002,0.561 ± 0.047,0.706 ± 0.023,0.686,0.533
+"CONN-tangent-sex: Sex connectome only: tangent -> lr {""shrinkage"": 0.2, ""C"": 0.01} (config of E14-best-lr-C0.01), no metadata",0.874 ± 0.007,0.742 ± 0.028,0.808 ± 0.015,0.774,0.745
+"E02: Dummy: most frequent class, metadata",0.850 ± 0.001,0.000 ± 0.000,0.425 ± 0.001,0.685,0.657
+E02-allpos: Baseline: predict every child ADHD and female,0.850 ± 0.001,0.626 ± 0.002,0.738 ± 0.001,0.685,0.343
+"E03: Baseline 1: logistic regression, metadata",0.874 ± 0.021,0.357 ± 0.019,0.615 ± 0.018,0.800,0.664
+"E04: Baseline 2: LightGBM, metadata (both targets)",0.857 ± 0.022,0.371 ± 0.064,0.614 ± 0.032,0.774,0.635
+"E05: Baseline 3: LightGBM defaults, metadata (ordinal codes) + raw edges, both targets",0.867 ± 0.016,0.214 ± 0.049,0.540 ± 0.032,0.776,0.664
+E10-both: ADHD LightGBM class_weight=balanced + 2x sample weights (fixed 0.5),0.851 ± 0.016,0.405 ± 0.052,0.628 ± 0.021,0.768,0.620
+"E10-classw: ADHD LightGBM class_weight=balanced, no sample weights (fixed 0.5)",0.850 ± 0.014,0.371 ± 0.064,0.611 ± 0.027,0.770,0.635
+E10-weights: E04 specs + 2x female-ADHD sample weights (fixed 0.5),0.859 ± 0.015,0.405 ± 0.052,0.632 ± 0.022,0.771,0.620
+"E11-nested: E10-weights setup + nested threshold tuning (inner 4-fold, weighted F1)",0.874 ± 0.007,0.561 ± 0.047,0.717 ± 0.025,0.774,0.533
+"E12-all: LightGBM, metadata + Fisher-z edges for both targets (colsample_bytree=0.3 to fit the time budget)",0.870 ± 0.007,0.554 ± 0.063,0.712 ± 0.032,0.759,0.658
+E12-split: Separate sets: reference metadata LightGBM for ADHD; LightGBM metadata + Fisher-z edges for sex (colsample_bytree=0.3),0.874 ± 0.007,0.554 ± 0.063,0.714 ± 0.030,0.774,0.658
+E13-pca50: Sex: metadata + PCA-50 of Fisher-z edges -> logistic regression (C=1),0.874 ± 0.007,0.674 ± 0.020,0.774 ± 0.012,0.774,0.524
+E13-pca100: Sex: metadata + PCA-100 of Fisher-z edges -> logistic regression (C=1),0.874 ± 0.007,0.689 ± 0.018,0.781 ± 0.007,0.774,0.622
+E13-pca100-lgbm: Sex: metadata + PCA-100 of Fisher-z edges -> LightGBM defaults (best PCA size from E13-pca*),0.874 ± 0.007,0.617 ± 0.028,0.745 ± 0.016,0.774,0.624
+E13-pca200: Sex: metadata + PCA-200 of Fisher-z edges -> logistic regression (C=1),0.874 ± 0.007,0.688 ± 0.036,0.781 ± 0.019,0.774,0.698
+E13-pca400: Sex: metadata + PCA-400 of Fisher-z edges -> logistic regression (C=1),0.874 ± 0.007,0.676 ± 0.052,0.775 ± 0.027,0.774,0.728
+E14-a0.1: Sex: metadata + tangent space (shrinkage 0.1) -> logistic regression (C=1),0.874 ± 0.007,0.713 ± 0.031,0.793 ± 0.017,0.774,0.789
+E14-a0.2: Sex: metadata + tangent space (shrinkage 0.2) -> logistic regression (C=1),0.874 ± 0.007,0.725 ± 0.020,0.799 ± 0.012,0.774,0.786
+E14-a0.05: Sex: metadata + tangent space (shrinkage 0.05) -> logistic regression (C=1),0.874 ± 0.007,0.708 ± 0.047,0.791 ± 0.024,0.774,0.781
+"E14-best-linsvm: Sex: metadata + tangent space (shrinkage 0.2, best of E14-a*) -> linear SVM (C=1, sigmoid-calibrated, cv=3)",0.874 ± 0.007,0.652 ± 0.037,0.763 ± 0.018,0.774,0.779
+"E14-best-lr-C0.01: Sex: metadata + tangent space (shrinkage 0.2) -> logistic regression C=0.01 (fixed C, a separate row, not tuned on validation folds)",0.874 ± 0.007,0.747 ± 0.021,0.810 ± 0.012,0.774,0.753
+"E14-best-lr-C0.1: Sex: metadata + tangent space (shrinkage 0.2) -> logistic regression C=0.1 (fixed C, a separate row, not tuned on validation folds)",0.874 ± 0.007,0.741 ± 0.018,0.807 ± 0.010,0.774,0.778
+E15-lgbm: Sex: metadata + node statistics (incl. +/- strength) -> LightGBM defaults,0.874 ± 0.007,0.505 ± 0.041,0.689 ± 0.018,0.774,0.584
+E15-lr: Sex: metadata + node statistics (incl. +/- strength) -> logistic regression (C=1),0.874 ± 0.007,0.536 ± 0.063,0.705 ± 0.030,0.774,0.609
+E16-f-k100-lr: Sex: metadata + top-100 Fisher-z edges (ANOVA F) -> logistic regression,0.874 ± 0.007,0.657 ± 0.033,0.765 ± 0.017,0.774,0.607
+E16-f-k300-lgbm: Sex: metadata + top-300 Fisher-z edges (ANOVA F) -> LightGBM defaults,0.874 ± 0.007,0.580 ± 0.019,0.727 ± 0.011,0.774,0.631
+E16-f-k300-lr: Sex: metadata + top-300 Fisher-z edges (ANOVA F) -> logistic regression,0.874 ± 0.007,0.613 ± 0.045,0.743 ± 0.024,0.774,0.658
+E16-f-k1000-lr: Sex: metadata + top-1000 Fisher-z edges (ANOVA F) -> logistic regression,0.874 ± 0.007,0.649 ± 0.032,0.761 ± 0.013,0.774,0.696
+"E16-mi-k300-lr: Sex: metadata + top-300 Fisher-z edges by mutual information -> logistic regression; reduction: MI computed on the top-3000 ANOVA-F edges of the training fold (MI on all 19,900 edges ~150 s per fit, >1 h per row)",0.874 ± 0.007,0.629 ± 0.042,0.751 ± 0.018,0.774,0.680
+"E17-lgbm-indicator: LightGBM, metadata, median imputation + missing indicators; 2x weights, nested thresholds, both targets",0.872 ± 0.009,0.585 ± 0.033,0.728 ± 0.015,0.768,0.542
+"E17-lgbm-median: LightGBM, metadata, median imputation; 2x weights, nested thresholds, both targets",0.871 ± 0.012,0.569 ± 0.027,0.720 ± 0.012,0.770,0.539
+"E17-lgbm-native: LightGBM, metadata, native NaN; 2x weights, nested thresholds, both targets",0.874 ± 0.007,0.561 ± 0.047,0.717 ± 0.025,0.774,0.533
+"E17-lr-indicator: Logistic regression, metadata, median imputation + missing indicators; 2x weights, nested thresholds, both targets",0.881 ± 0.015,0.634 ± 0.010,0.757 ± 0.005,0.778,0.402
+"E17-lr-median: Logistic regression, metadata, median imputation; 2x weights, nested thresholds, both targets",0.882 ± 0.010,0.634 ± 0.021,0.758 ± 0.012,0.785,0.405
+"E18-drop: LightGBM, metadata, site/year/scan columns dropped; 2x weights, nested thresholds, both targets",0.875 ± 0.006,0.564 ± 0.022,0.720 ± 0.012,0.771,0.545
+"E18-keep: LightGBM, metadata, site/year/scan columns kept; 2x weights, nested thresholds, both targets",0.874 ± 0.007,0.561 ± 0.047,0.717 ± 0.025,0.774,0.533
+"E18-lr-drop: Logistic regression, metadata, site/year/scan columns dropped; 2x weights, nested thresholds, both targets",0.880 ± 0.012,0.643 ± 0.006,0.762 ± 0.004,0.782,0.402
+"E18-lr-keep: Logistic regression, metadata, site/year/scan columns kept; 2x weights, nested thresholds, both targets",0.882 ± 0.010,0.634 ± 0.021,0.758 ± 0.012,0.785,0.405
+"E19-chain: Sex -> ADHD chain: ADHD ExtraTrees on metadata + calibrated OOF P(female) of best_sex_spec (2x weights, nested thresholds)",0.885 ± 0.011,0.747 ± 0.021,0.816 ± 0.013,0.780,0.753
+"E19-fused-early: ADHD early fusion: metadata + tangent connectome in one logistic regression (fused_adhd_spec('early')), Sex best_sex_spec",0.848 ± 0.006,0.747 ± 0.021,0.797 ± 0.009,0.687,0.753
+"E19-fused-late: ADHD late fusion 0.9 * ExtraTrees(metadata) + 0.1 * connectome LR (fused_adhd_spec('late', 0.9)), Sex best_sex_spec",0.886 ± 0.013,0.747 ± 0.021,0.816 ± 0.014,0.782,0.753
+"E19-nochain: Same runner as E19-chain without the chain column: best_adhd_spec + best_sex_spec (2x weights, nested thresholds; reproduces E21-early)",0.885 ± 0.011,0.747 ± 0.021,0.816 ± 0.014,0.780,0.753
+"E19-sex-late: Sex late fusion: 0.5 * metadata LR + 0.5 * connectome LR (late_fusion_spec('sex')), ADHD reference LightGBM",0.874 ± 0.007,0.747 ± 0.030,0.810 ± 0.017,0.774,0.737
+"E20-early: Early fusion, both targets: one model on metadata + tangent-space connectome (a=0.2, LR C=0.01) for ADHD (conn_spec) and best_sex_spec() for sex",0.848 ± 0.006,0.747 ± 0.021,0.797 ± 0.009,0.687,0.753
+"E20-late: Late fusion, both targets: StackingClassifier(cv=5, LR) over B's metadata model (best_adhd_spec / best_meta_sex_spec) and best_connectome_spec(target); reduction: tangent reference mean fitted once per stack fit and shared by the 5 stacking folds; members calibrated with isotonic regression (cv=3, final step)",0.886 ± 0.013,0.752 ± 0.025,0.819 ± 0.015,0.786,0.737
+"E20-late-sex: Late fusion for sex only (stack of best_meta_sex_spec and best_connectome_spec('sex')); ADHD = B's best_adhd_spec; reduction: tangent reference mean fitted once per stack fit and shared by the 5 stacking folds; members calibrated with isotonic regression (cv=3, final step)",0.885 ± 0.011,0.752 ± 0.025,0.818 ± 0.015,0.780,0.737
+"E21-conn: Modality ablation, connectome only: best_connectome_spec for both targets (tangent -> LR)",0.850 ± 0.002,0.742 ± 0.028,0.796 ± 0.014,0.686,0.745
+"E21-early: Modality ablation, early fusion: best_sex_spec (meta + tangent) for Sex_F, best_adhd_spec for ADHD (no C ADHD early-fusion spec named)",0.887 ± 0.014,0.747 ± 0.021,0.817 ± 0.014,0.785,0.753
+"E21-late: Modality ablation, late fusion by probability averaging (models_sex.average_fusion_spec, weight 0.5, both targets)",0.871 ± 0.015,0.747 ± 0.030,0.809 ± 0.011,0.770,0.737
+"E21-meta: Modality ablation, metadata only: best_adhd_spec + best_meta_sex_spec",0.887 ± 0.014,0.637 ± 0.012,0.762 ± 0.004,0.785,0.403
+"E22-catboost: Model zoo: catboost on metadata, both targets (2x weights, nested threshold)",0.880 ± 0.012,0.623 ± 0.028,0.752 ± 0.019,0.772,0.440
+"E22-et: Model zoo: et on metadata, both targets (2x weights, nested threshold)",0.881 ± 0.006,0.630 ± 0.013,0.756 ± 0.008,0.772,0.367
+"E22-knn: Model zoo: knn on metadata, both targets (2x weights, nested threshold)",0.865 ± 0.005,0.628 ± 0.011,0.747 ± 0.007,0.747,0.374
+"E22-lda: Model zoo: lda on metadata, both targets (2x weights, nested threshold)",0.878 ± 0.011,0.632 ± 0.023,0.755 ± 0.010,0.776,0.411
+"E22-lgbm: Model zoo: lgbm on metadata, both targets (2x weights, nested threshold)",0.874 ± 0.007,0.561 ± 0.047,0.717 ± 0.025,0.774,0.533
+"E22-linsvm: Model zoo: linsvm on metadata, both targets (2x weights, nested threshold)",0.882 ± 0.006,0.627 ± 0.014,0.754 ± 0.009,0.787,0.385
+"E22-lr_en: Model zoo: lr_en on metadata, both targets (2x weights, nested threshold)",0.881 ± 0.010,0.637 ± 0.012,0.759 ± 0.006,0.784,0.403
+"E22-lr_l1: Model zoo: lr_l1 on metadata, both targets (2x weights, nested threshold)",0.878 ± 0.015,0.630 ± 0.029,0.754 ± 0.015,0.781,0.409
+"E22-lr_l2: Model zoo: lr_l2 on metadata, both targets (2x weights, nested threshold)",0.882 ± 0.010,0.634 ± 0.021,0.758 ± 0.012,0.785,0.405
+"E22-rbfsvm: Model zoo: rbfsvm on metadata, both targets (2x weights, nested threshold)",0.867 ± 0.016,0.624 ± 0.003,0.746 ± 0.009,0.760,0.342
+"E22-rf: Model zoo: rf on metadata, both targets (2x weights, nested threshold)",0.871 ± 0.012,0.630 ± 0.009,0.750 ± 0.006,0.770,0.379
+"E22-xgb: Model zoo: xgb on metadata, both targets (2x weights, nested threshold)",0.875 ± 0.009,0.619 ± 0.016,0.747 ± 0.008,0.765,0.456
+"E23-catboost: Optuna-tuned catboost on metadata, both targets (nested: 30 trials, inner 3-fold)",0.881 ± 0.009,0.629 ± 0.006,0.755 ± 0.002,0.779,0.366
+"E23-et: Optuna-tuned et on metadata, both targets (nested: 30 trials, inner 3-fold)",0.883 ± 0.009,0.638 ± 0.004,0.760 ± 0.004,0.779,0.375
+"E23-lr_en: Optuna-tuned lr_en on metadata, both targets (nested: 30 trials, inner 3-fold)",0.876 ± 0.008,0.634 ± 0.008,0.755 ± 0.003,0.777,0.404
+"E23-lr_l2: Optuna-tuned lr_l2 on metadata, both targets (nested: 30 trials, inner 3-fold)",0.877 ± 0.006,0.636 ± 0.007,0.756 ± 0.004,0.778,0.392
+"E24-full: Lean soft voting: ADHD = vote of lr_l2, tuned et, catboost (no fused member: it did not beat E19-nochain by one SD); Sex = vote of best_sex_spec + metadata lr_en (equal weights, 2x, nested)",0.883 ± 0.007,0.739 ± 0.021,0.811 ± 0.013,0.780,0.719
+"E24-meta: Soft voting, metadata only: ADHD ['lr_l2', 'et', 'catboost', 'xgb', 'lgbm']; Sex ['lr_en', 'et', 'rf', 'knn', 'rbfsvm'] (2x, nested)",0.879 ± 0.008,0.636 ± 0.005,0.757 ± 0.004,0.773,0.374
+"E25-full: Stacking over the E24-full members: ADHD = lr_l2, tuned et, catboost; Sex = best_sex_spec + metadata lr_en; StratifiedKFold(4) out-of-fold stack, sigmoid-calibrated members (cv=3), LogisticRegression meta-learner, 2x, nested. Reduction: each member's (unsupervised) preprocessing incl. the tangent reference mean fitted once per outer fold",0.881 ± 0.005,0.752 ± 0.016,0.816 ± 0.010,0.781,0.745
+"E25-meta: Stacking (cv=5, LR meta-learner), metadata only: ADHD ['lr_l2', 'et', 'catboost', 'xgb', 'lgbm']; Sex ['lr_en', 'et', 'rf', 'knn', 'rbfsvm'] (2x, nested)",0.877 ± 0.010,0.629 ± 0.006,0.753 ± 0.008,0.774,0.368
+E26-both: Sex: metadata + network summaries (k=7) + graph metrics -> logistic regression,0.874 ± 0.007,0.539 ± 0.016,0.706 ± 0.007,0.774,0.581
+"E26-graph: Sex: metadata + cached graph metrics (densities 0.1/0.2/0.3, global + node level) -> logistic regression",0.874 ± 0.007,0.542 ± 0.012,0.708 ± 0.007,0.774,0.582
+"E26-netsum: Sex: metadata + network summaries (KMeans k=7 on training-fold region profiles, 28 within/between means) -> logistic regression",0.874 ± 0.007,0.653 ± 0.007,0.763 ± 0.006,0.774,0.452
+"E27-enet: Sex: metadata + Fisher-z edges kept by an elastic-net LR selector (saga, C=0.1, l1_ratio=0.5, balanced, max_iter=200) -> logistic regression; reduction: selector run on the top-5000 ANOVA-F edges of the training fold (all 19,900 edges ~100 s per fit, >40 min per row)",0.874 ± 0.007,0.663 ± 0.013,0.768 ± 0.006,0.774,0.715
+E27-pls5: Sex: metadata + PLS-5 scores of Fisher-z edges (fitted per fold) -> logistic regression,0.874 ± 0.007,0.685 ± 0.017,0.779 ± 0.010,0.774,0.721
+E27-pls20: Sex: metadata + PLS-20 scores of Fisher-z edges (fitted per fold) -> logistic regression,0.874 ± 0.007,0.692 ± 0.016,0.783 ± 0.009,0.774,0.706
+E27-pls50: Sex: metadata + PLS-50 scores of Fisher-z edges (fitted per fold) -> logistic regression,0.874 ± 0.007,0.690 ± 0.017,0.782 ± 0.010,0.774,0.706
+"E28-brf: BalancedRandomForest, 300 trees (inside fold, no weights, nested threshold)",0.878 ± 0.011,0.577 ± 0.054,0.727 ± 0.026,0.766,0.563
+"E28-easyens: EasyEnsembleClassifier, 20 estimators (inside fold, no weights, nested threshold)",0.878 ± 0.011,0.577 ± 0.054,0.728 ± 0.025,0.778,0.563
+"E28-ref: LightGBM metadata, no weights, nested threshold (reference for E28)",0.870 ± 0.008,0.577 ± 0.054,0.723 ± 0.023,0.768,0.563
+"E28-under: RandomUnderSampler + LightGBM (inside fold, no weights, nested threshold)",0.861 ± 0.020,0.577 ± 0.054,0.719 ± 0.023,0.778,0.563
+"E29-lgbm-isotonic: LightGBM, metadata as E17-lgbm-indicator, calibration isotonic (cv=3); 2x weights, nested thresholds, both targets",0.881 ± 0.005,0.632 ± 0.006,0.756 ± 0.003,0.774,0.363
+"E29-lgbm-native-isotonic: LightGBM, metadata native NaN and categoricals, calibration isotonic (cv=3); 2x weights, nested thresholds, both targets",0.876 ± 0.012,0.630 ± 0.005,0.753 ± 0.006,0.771,0.356
+"E29-lgbm-native-sigmoid: LightGBM, metadata native NaN and categoricals, calibration sigmoid (cv=3); 2x weights, nested thresholds, both targets",0.876 ± 0.013,0.629 ± 0.007,0.753 ± 0.007,0.769,0.359
+"E29-lgbm-none: LightGBM, metadata as E17-lgbm-indicator, calibration none (cv=3); 2x weights, nested thresholds, both targets",0.872 ± 0.009,0.585 ± 0.033,0.728 ± 0.015,0.768,0.542
+"E29-lgbm-sigmoid: LightGBM, metadata as E17-lgbm-indicator, calibration sigmoid (cv=3); 2x weights, nested thresholds, both targets",0.871 ± 0.005,0.629 ± 0.005,0.750 ± 0.003,0.764,0.374
+"E29-lr-isotonic: Logistic regression, metadata as E18-lr-drop, calibration isotonic (cv=3); 2x weights, nested thresholds, both targets",0.879 ± 0.009,0.640 ± 0.007,0.760 ± 0.004,0.780,0.388
+"E29-lr-none: Logistic regression, metadata as E18-lr-drop, calibration none (cv=3); 2x weights, nested thresholds, both targets",0.880 ± 0.012,0.643 ± 0.006,0.762 ± 0.004,0.782,0.402
+"E29-lr-sigmoid: Logistic regression, metadata as E18-lr-drop, calibration sigmoid (cv=3); 2x weights, nested thresholds, both targets",0.884 ± 0.012,0.636 ± 0.005,0.760 ± 0.006,0.788,0.372
+"E30-4class: Joint 4-class LightGBM on 2*ADHD+Sex_F (female-ADHD 2x), P(ADHD)=P2+P3, P(female)=P1+P3, nested thresholds",0.873 ± 0.006,0.539 ± 0.030,0.706 ± 0.016,0.772,0.566
+"E31-fixed: fixed thresholds, metadata as E18-lr-drop (meta-lr-median-onehot-standard-nosite); 2x weights, both targets",0.877 ± 0.014,0.508 ± 0.039,0.693 ± 0.022,0.791,0.620
+"E31-joint: joint thresholds, metadata as E18-lr-drop (meta-lr-median-onehot-standard-nosite); 2x weights, both targets",0.880 ± 0.012,0.643 ± 0.006,0.762 ± 0.004,0.782,0.402
+"E31-nested: nested thresholds, metadata as E18-lr-drop (meta-lr-median-onehot-standard-nosite); 2x weights, both targets",0.880 ± 0.012,0.643 ± 0.006,0.762 ± 0.004,0.782,0.402
+"E41-combat: Sex: metadata + ComBat-harmonised Fisher-z edges (neuroHarmonize, scan location batch, age covariate, fitted per training fold; 0 validation children with unseen sites), then pca -> lr (config of E13-pca100)",0.874 ± 0.007,0.688 ± 0.017,0.781 ± 0.010,0.774,0.610
+"E43-confreg: Sex: metadata + Fisher-z edges with age + scan-location dummies regressed out (OLS per edge, fitted per training fold), then pca -> lr (config of E13-pca100)",0.874 ± 0.007,0.685 ± 0.014,0.779 ± 0.007,0.774,0.611
+"E45-persex: FINAL configuration with separate ADHD thresholds for children predicted female and predicted male (predicted sex = P(female) >= sex threshold; both ADHD thresholds tuned jointly on inner OOF, 2x weights)",0.885 ± 0.011,0.747 ± 0.021,0.816 ± 0.013,0.779,0.753
+"E50-mkl: Sex: SVC on w*RBF(metadata) + (1-w)*RBF(tangent a=0.2), w from [0.05, 0.1, 0.2, 0.4, 0.6] by inner 3-fold AUC on the training rows, Platt probabilities",0.874 ± 0.007,0.741 ± 0.026,0.807 ± 0.013,0.774,0.723
+"E51-mdm: Both targets: Riemannian MDM on shrunk matrices (a=0.2), connectome only; reduction: log-Euclidean class means with Riemannian distance (Riemannian class means ~90 s per fit)",0.842 ± 0.009,0.688 ± 0.023,0.765 ± 0.015,0.676,0.618
+"E53-bag: Sex: BaggingClassifier(LR C=1, 50 estimators, max_features=0.1) on Fisher-z edges only (no metadata)",0.874 ± 0.007,0.714 ± 0.029,0.794 ± 0.014,0.774,0.673
+"E54-gp: Sex: GaussianProcessClassifier (RBF, kernel fitted) on metadata + PCA-100 of Fisher-z edges; sample_weight='none' because GPC.fit takes no sample weights",0.870 ± 0.008,0.696 ± 0.017,0.783 ± 0.011,0.768,0.589
+"FINAL: FINAL model (ADHD adhd-et-base; Sex lr-tangent-mean_maxiter3-shrinkage0.2-C0.01-meta-sex; 2x=True, threshold=nested)",0.885 ± 0.011,0.747 ± 0.021,0.816 ± 0.014,0.780,0.753
+"PPB-lgbm-group: LightGBM, metadata, median by scan location; 2x weights, nested thresholds, both targets",0.879 ± 0.011,0.551 ± 0.031,0.715 ± 0.013,0.776,0.529
+"PPB-lgbm-iterative: LightGBM, metadata, IterativeImputer; 2x weights, nested thresholds, both targets",0.873 ± 0.010,0.589 ± 0.044,0.731 ± 0.026,0.770,0.552
+"PPB-lgbm-knn: LightGBM, metadata, KNN imputation (k=5); 2x weights, nested thresholds, both targets",0.878 ± 0.007,0.563 ± 0.018,0.721 ± 0.011,0.776,0.526
+"PPB-lr-group: Logistic regression, metadata, median by scan location; 2x weights, nested thresholds, both targets",0.881 ± 0.009,0.633 ± 0.022,0.757 ± 0.010,0.784,0.409
+"PPB-lr-iterative: Logistic regression, metadata, IterativeImputer; 2x weights, nested thresholds, both targets",0.883 ± 0.015,0.641 ± 0.011,0.762 ± 0.008,0.790,0.413
+"PPB-lr-knn: Logistic regression, metadata, KNN imputation (k=5); 2x weights, nested thresholds, both targets",0.879 ± 0.011,0.632 ± 0.023,0.756 ± 0.012,0.780,0.422
+"PPC-lgbm-native: LightGBM, metadata, nominal columns as native categoricals; 2x weights, nested thresholds, both targets",0.874 ± 0.007,0.561 ± 0.047,0.717 ± 0.025,0.774,0.533
+"PPC-lgbm-onehot: LightGBM, metadata, nominal columns as one-hot; 2x weights, nested thresholds, both targets",0.875 ± 0.010,0.566 ± 0.024,0.720 ± 0.009,0.779,0.539
+"PPC-lgbm-ordinal: LightGBM, metadata, nominal columns as ordinal integer codes; 2x weights, nested thresholds, both targets",0.877 ± 0.010,0.567 ± 0.036,0.722 ± 0.018,0.777,0.536
+"PPC-lgbm-target: LightGBM, metadata, nominal columns target-encoded (cross-fitted); 2x weights, nested thresholds, both targets",0.874 ± 0.015,0.560 ± 0.040,0.717 ± 0.026,0.774,0.527
+"PPC-lr-onehot: Logistic regression, metadata, nominal columns as one-hot; 2x weights, nested thresholds, both targets",0.882 ± 0.010,0.634 ± 0.021,0.758 ± 0.012,0.785,0.405
+"PPC-lr-ordinal: Logistic regression, metadata, nominal columns as ordinal integer codes; 2x weights, nested thresholds, both targets",0.879 ± 0.013,0.643 ± 0.005,0.761 ± 0.007,0.788,0.416
+"PPC-lr-rare: Logistic regression, metadata, rare-level grouping then one-hot; 2x weights, nested thresholds, both targets",0.879 ± 0.015,0.632 ± 0.026,0.755 ± 0.015,0.785,0.403
+"PPD-agenorm: E11-nested + age bins and SDQ z-scores within age bin (AgeNormalizer, training fold)",0.877 ± 0.009,0.561 ± 0.047,0.719 ± 0.022,0.777,0.533
+PPD-hand: E11-nested + handedness category (left/mixed/right from the EHQ index),0.874 ± 0.010,0.561 ± 0.047,0.718 ± 0.025,0.772,0.533
+PPD-ratios: E11-nested + 10 documented ratio/interaction features,0.876 ± 0.008,0.561 ± 0.047,0.719 ± 0.021,0.774,0.533
+PPD-sdq: E11-nested + SDQ cleanup (derived externalizing/internalizing dropped),0.876 ± 0.016,0.561 ± 0.047,0.719 ± 0.027,0.774,0.533
+PPE-eigen: Sex: metadata + top-50 eigenvalues of each connectome -> logistic regression,0.874 ± 0.007,0.647 ± 0.014,0.760 ± 0.004,0.774,0.477
+"PPE-meanreg: Sex: metadata + mean-edge regressed edges -> same reduction/model as E13-pca100 (then pca, lr, {'n_components': 100})",0.874 ± 0.007,0.680 ± 0.016,0.777 ± 0.009,0.774,0.601
+"PPE-partial: Sex: metadata + approximate partial-correlation edges (shrinkage 0.1), then pca -> lr (config of E13-pca100)",0.874 ± 0.007,0.676 ± 0.021,0.775 ± 0.009,0.774,0.564
+"PPE-posneg-off: Sex: metadata + node statistics WITHOUT +/- strength (800 columns) -> lr (model of the better E15 row, E15-lr)",0.874 ± 0.007,0.539 ± 0.060,0.706 ± 0.029,0.774,0.599
+"PPF-boruta: Sex: metadata + Boruta-confirmed Fisher-z edges (after top-1000 ANOVA F filter, RF depth 5) -> logistic regression; reduction: Boruta max_iter=20 (100 took ~250 s per fit, ~1.7 h per row)",0.874 ± 0.007,0.646 ± 0.015,0.760 ± 0.006,0.774,0.559
+PPF-ica: Sex: metadata + FastICA-50 of Fisher-z edges (fitted per fold) -> logistic regression,0.874 ± 0.007,0.673 ± 0.019,0.773 ± 0.010,0.774,0.530
+"PPF-nmf: Sex: metadata + NMF-50 of raw edges shifted by +1 (fitted per fold) -> logistic regression; reduction: NMF max_iter=100 (500 took ~120 s per fit, ~50 min per row)",0.874 ± 0.007,0.666 ± 0.029,0.770 ± 0.016,0.774,0.514
+"PPG-lr-quantile: Logistic regression, metadata, QuantileTransformer (normal); 2x weights, nested thresholds, both targets",0.878 ± 0.011,0.618 ± 0.023,0.748 ± 0.015,0.772,0.387
+"PPG-lr-robust: Logistic regression, metadata, RobustScaler; 2x weights, nested thresholds, both targets",0.880 ± 0.011,0.639 ± 0.010,0.760 ± 0.006,0.781,0.405
+"PPG-subjz: Sex: metadata + row-wise z-scored edges -> same reduction/model as E13-pca100 (then pca, lr, {'n_components': 100})",0.874 ± 0.007,0.679 ± 0.028,0.776 ± 0.014,0.774,0.598
+"PPH-adasyn: ADASYN (k=5, inside fold) + logistic regression on metadata, nested threshold",0.882 ± 0.012,0.577 ± 0.054,0.729 ± 0.024,0.791,0.563
+"PPH-ref: Logistic regression (L2) on metadata, no weights, nested threshold (reference for PPH)",0.879 ± 0.011,0.577 ± 0.054,0.728 ± 0.024,0.780,0.563
+"PPH-smote: SMOTE (k=5, inside fold) + logistic regression on metadata, nested threshold",0.880 ± 0.016,0.577 ± 0.054,0.729 ± 0.023,0.789,0.563
