@@ -1,5 +1,5 @@
-row,project_score,ci95_lo,ci95_hi,f1_adhd,f1_sex,n,sd_project_score,sd_f1_adhd,sd_f1_sex
-"FINAL, held-out (243 children, scored once)",0.8082029598308669,0.7632804393226256,0.8480314899840351,0.8964059196617337,0.72,243,,,
-"FINAL, cross-validated (970 train-dev children, 5 folds, mean ± SD)",0.8157743243763591,,,0.8847860106280274,0.7467626381246906,970,0.013834747249569535,0.010842891716144496,0.021108821968797917
-"All-positive baseline, held-out (every child ADHD and female)",0.7376967688483844,,,0.8509803921568627,0.6244131455399061,243,,,
-"All-positive baseline, cross-validated (E02-allpos)",0.7377538811628976,,,0.8495564081770979,0.6259513541486975,970,0.0010254231104204253,0.0012666026960094026,0.0022109207944835023
+row,project_score,ci95_lo,ci95_hi,f1_adhd,f1_sex,acc_adhd,acc_sex,n,sd_project_score,sd_f1_adhd,sd_f1_sex,sd_acc_adhd,sd_acc_sex,adhd_tn,adhd_fp,adhd_fn,adhd_tp,sex_tn,sex_fp,sex_fn,sex_tp
+"FINAL, held-out (243 children, scored once)",0.808,0.763,0.848,0.896,0.72,0.802,0.786,243,,,,,,32,44,4,163,133,27,25,58
+"FINAL, cross-validated (970 train-dev children, 5 folds, mean ± SD)",0.816,,,0.885,0.747,0.78,0.753,970,0.014,0.011,0.021,0.027,0.036,,,,,,,,
+"All-positive baseline, held-out (every child ADHD and female)",0.738,,,0.851,0.624,0.687,0.342,243,,,,,,0,76,0,167,0,160,0,83
+"All-positive baseline, cross-validated (E02-allpos)",0.738,,,0.85,0.626,0.685,0.343,970,0.001,0.001,0.002,0.002,0.003,,,,,,,,

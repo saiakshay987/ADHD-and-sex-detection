@@ -139,33 +139,81 @@ def table1_rows_dir(run_dir, rerun: bool) -> Path:
 # ------------------------------------------------------------------------------------------------------------------
 # held-out Table 2 (same metric code as experiments/A/P2C_02_metrics.py)
 # ------------------------------------------------------------------------------------------------------------------
+TABLE2_DECIMALS = 3
+
+
 def table2_from_predictions(df: pd.DataFrame, thresholds: dict, n_boot: int = 1000, seed: int = 42) -> pd.DataFrame:
     """Table 2 from a held-out predictions frame (columns y_adhd, y_sex, p_adhd, p_sex, pred_adhd, pred_sex).
 
     Same calls as P2C_02_metrics.py: ``score_components`` on the saved hard predictions, ``analysis.bootstrap_ci``
     (1000 resamples, seed 42), the cross-validated FINAL and E02-allpos rows from results/rows. The hard predictions
-    are first checked against the frozen thresholds."""
+    are first checked against the frozen thresholds. Columns: project score (with the 95% CI), ADHD F1, Sex F1, ADHD
+    accuracy, Sex accuracy, n, the SD over folds of the cross-validated rows, and the held-out confusion matrices as
+    counts (adhd_tn, adhd_fp, adhd_fn, adhd_tp and sex_tn, sex_fp, sex_fn, sex_tp; rows true class, columns prediction;
+    the positive class is ADHD / female). Numbers are rounded to 3 decimals."""
+    from sklearn.metrics import accuracy_score, confusion_matrix
     from src.analysis import bootstrap_ci
     from src.metrics import score_components
     ya, ys, pa, ps = (df[c].to_numpy(dtype=int) for c in ("y_adhd", "y_sex", "pred_adhd", "pred_sex"))
     assert ((df["p_adhd"] >= thresholds["fit_final_t_adhd"]).astype(int) == pa).all(), "ADHD predictions != frozen threshold"
     assert ((df["p_sex"] >= thresholds["fit_final_t_sex"]).astype(int) == ps).all(), "Sex predictions != frozen threshold"
     model = score_components(ya, ys, pa, ps)
-    base = score_components(ya, ys, np.ones_like(ya), np.ones_like(ys))
+    ones_a, ones_s = np.ones_like(ya), np.ones_like(ys)
+    base = score_components(ya, ys, ones_a, ones_s)
     ci = bootstrap_ci(ya, ys, pa, ps, n=n_boot, seed=seed)
     cv, allpos = results.load_rows(["FINAL"])[0], results.load_rows(["E02-allpos"])[0]
-    rows = [
-        {"row": "FINAL, held-out (243 children, scored once)", "project_score": model["score"], "ci95_lo": ci["score"]["lo"],
-         "ci95_hi": ci["score"]["hi"], "f1_adhd": model["f1_adhd"], "f1_sex": model["f1_sex"], "n": len(df)},
-        {"row": "FINAL, cross-validated (970 train-dev children, 5 folds, mean ± SD)", "project_score": cv["mean"]["score"],
-         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": cv["mean"]["f1_adhd"], "f1_sex": cv["mean"]["f1_sex"], "n": 970,
-         "sd_project_score": cv["sd"]["score"], "sd_f1_adhd": cv["sd"]["f1_adhd"], "sd_f1_sex": cv["sd"]["f1_sex"]},
-        {"row": "All-positive baseline, held-out (every child ADHD and female)", "project_score": base["score"],
-         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": base["f1_adhd"], "f1_sex": base["f1_sex"], "n": len(df)},
-        {"row": "All-positive baseline, cross-validated (E02-allpos)", "project_score": allpos["mean"]["score"],
-         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": allpos["mean"]["f1_adhd"], "f1_sex": allpos["mean"]["f1_sex"], "n": 970,
-         "sd_project_score": allpos["sd"]["score"], "sd_f1_adhd": allpos["sd"]["f1_adhd"], "sd_f1_sex": allpos["sd"]["f1_sex"]}]
-    return pd.DataFrame(rows)
+
+    def counts(y, p):
+        tn, fp, fn, tp = confusion_matrix(y, p, labels=[0, 1]).ravel()
+        return int(tn), int(fp), int(fn), int(tp)
+
+    def held(label, sc, yp_a, yp_s, ci_=None):
+        r = {"row": label, "project_score": sc["score"], "ci95_lo": ci_["score"]["lo"] if ci_ else np.nan,
+             "ci95_hi": ci_["score"]["hi"] if ci_ else np.nan, "f1_adhd": sc["f1_adhd"], "f1_sex": sc["f1_sex"],
+             "acc_adhd": accuracy_score(ya, yp_a), "acc_sex": accuracy_score(ys, yp_s), "n": len(df)}
+        for tag, (tn, fp, fn, tp) in (("adhd", counts(ya, yp_a)), ("sex", counts(ys, yp_s))):
+            r.update({f"{tag}_tn": tn, f"{tag}_fp": fp, f"{tag}_fn": fn, f"{tag}_tp": tp})
+        return r
+
+    def cvrow(label, row):
+        return {"row": label, "project_score": row["mean"]["score"], "f1_adhd": row["mean"]["f1_adhd"], "f1_sex": row["mean"]["f1_sex"],
+                "acc_adhd": row["mean"]["acc_adhd"], "acc_sex": row["mean"]["acc_sex"], "n": 970,
+                "sd_project_score": row["sd"]["score"], "sd_f1_adhd": row["sd"]["f1_adhd"], "sd_f1_sex": row["sd"]["f1_sex"],
+                "sd_acc_adhd": row["sd"]["acc_adhd"], "sd_acc_sex": row["sd"]["acc_sex"]}
+    rows = [held("FINAL, held-out (243 children, scored once)", model, pa, ps, ci),
+            cvrow("FINAL, cross-validated (970 train-dev children, 5 folds, mean ± SD)", cv),
+            held("All-positive baseline, held-out (every child ADHD and female)", base, ones_a, ones_s),
+            cvrow("All-positive baseline, cross-validated (E02-allpos)", allpos)]
+    cols = ["row", "project_score", "ci95_lo", "ci95_hi", "f1_adhd", "f1_sex", "acc_adhd", "acc_sex", "n",
+            "sd_project_score", "sd_f1_adhd", "sd_f1_sex", "sd_acc_adhd", "sd_acc_sex",
+            "adhd_tn", "adhd_fp", "adhd_fn", "adhd_tp", "sex_tn", "sex_fp", "sex_fn", "sex_tp"]
+    t = pd.DataFrame(rows).reindex(columns=cols)
+    num = [c for c in cols if c not in ("row", "n") and not c.endswith(("_tn", "_fp", "_fn", "_tp"))]
+    t[num] = t[num].astype(float).round(TABLE2_DECIMALS)
+    count_cols = [c for c in cols if c.endswith(("_tn", "_fp", "_fn", "_tp"))]
+    t[count_cols] = t[count_cols].astype("Int64")                  # integers in the CSV, blank for the cross-validated rows
+    return t
+
+
+def table2_markdown(t: pd.DataFrame) -> list[str]:
+    """Markdown lines of Table 2 (scores with accuracies, then both held-out confusion matrices with counts)."""
+    def f(v):
+        return "" if pd.isna(v) else f"{v:.3f}"
+
+    def pm(r, c):
+        return f"{f(r[c])} ± {f(r['sd_' + c])}" if "sd_" + c in r and not pd.isna(r.get("sd_" + c)) else f(r[c])
+    lines = ["| Row | Project score | 95% CI | ADHD F1 | Sex F1 | ADHD accuracy | Sex accuracy | n |", "|---|---|---|---|---|---|---|---|"]
+    for i, r in t.iterrows():
+        ci = f"[{f(r['ci95_lo'])}, {f(r['ci95_hi'])}]" if not pd.isna(r["ci95_lo"]) else ""
+        name = r["row"].split(" (")[0] if r["row"].startswith("FINAL, held-out") else r["row"]
+        score = f"**{f(r['project_score'])}**" if i == 0 else pm(r, "project_score")
+        lines.append(f"| {name} | {score} | {ci} | {pm(r, 'f1_adhd')} | {pm(r, 'f1_sex')} | {pm(r, 'acc_adhd')} | {pm(r, 'acc_sex')} | {int(r['n'])} |")
+    h = t.iloc[0]
+    for tag, title, names in (("adhd", "ADHD_Outcome", ("no ADHD", "ADHD")), ("sex", "Sex_F", ("male", "female"))):
+        lines += ["", f"Confusion matrix, {title}, FINAL on the held-out children (counts; rows true class, columns prediction):", "",
+                  f"| true \\ predicted | {names[0]} | {names[1]} |", "|---|---|---|",
+                  f"| {names[0]} | {int(h[tag + '_tn'])} | {int(h[tag + '_fp'])} |", f"| {names[1]} | {int(h[tag + '_fn'])} | {int(h[tag + '_tp'])} |"]
+    return lines
 
 
 def compare_table2(new: pd.DataFrame, saved_path, decimals: int = 3) -> dict:
@@ -201,13 +249,33 @@ def compare_submissions(new: pd.DataFrame, other_path) -> dict:
 # ------------------------------------------------------------------------------------------------------------------
 # run log
 # ------------------------------------------------------------------------------------------------------------------
-def log_line(wall_seconds: float, heldout_score: float, table1_path, submission_path, seed: int) -> str:
+_PROTECTED: set[Path] = set()
+
+
+def write_guard(root, protected) -> None:
+    """Register the files no output of the notebook may be written to (the lock, the saved held-out predictions, the config, ...)."""
+    _PROTECTED.clear()
+    _PROTECTED.update((Path(root) / f).resolve() for f in protected)
+
+
+def assert_writable(path) -> Path:
+    """Raise when ``path`` is one of the protected files; returns the path."""
+    p = Path(path).resolve()
+    if p in _PROTECTED:
+        raise PermissionError(f"refusing to write {p}: it is a frozen file")
+    return Path(path)
+
+
+def log_line(wall_seconds: float, heldout_score: float, table1_path, submission_path, seed: int, extra: dict | None = None) -> str:
     v = package_versions(KEY_PACKAGES)
+    sub = Path(submission_path)
+    sub_rel = str(sub.resolve().relative_to(ROOT_DIR)) if ROOT_DIR in sub.resolve().parents else str(sub)
     return " | ".join([
         time.strftime("%Y-%m-%d %H:%M:%S %z"), f"commit={git_commit()}", f"python={platform.python_version()}",
         "pkgs=" + ",".join(f"{k}={v[k]}" for k in KEY_PACKAGES), f"seed={seed}", f"wall_s={wall_seconds:.0f}",
         f"heldout_score={heldout_score:.3f}", f"table1_sha256_12={short_hash(table1_path)}",
-        f"submission_sha256_12={short_hash(submission_path)}"])
+        f"submission_sha256_12={short_hash(submission_path)}", f"submission_file={sub_rel}",
+        *[f"{k}={short_hash(p)}" for k, p in (extra or {}).items()]])
 
 
 def append_run_log(path, line: str) -> None:
