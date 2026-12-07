@@ -10,4 +10,4 @@ thresholds tuned by fit_final on this machine (not used): ADHD 0.49, Sex 0.22
 note: the ADHD difference is the ExtraTrees platform difference (B: Windows, scikit-learn 1.7.2; here: Linux, scikit-learn 1.9.1); the tuning surface is flat (inner-OOF weighted ADHD F1 0.88759 at 0.49 vs 0.88735 at 0.50, a gap of 0.00024).
 note: the final model keeps the site, enrol-year and scan-location columns (as frozen by B); they played no part in the threshold difference (same features and model in both environments).
 n_heldout_children: 243
-final_project_score: pending
+final_project_score: 0.8082 (ADHD F1 0.8964, Sex F1 0.7200; 95% CI [0.7633, 0.8480]; all-positive baseline 0.7377)
