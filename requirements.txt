@@ -1,33 +1,34 @@
-# Library names only. Versions get pinned before submission.
+# Exact versions of the environment that produced the results (Python 3.13, Linux). Only the packages the project
+# imports or runs are pinned; their dependencies are resolved by pip.
 # Note: neuroHarmonize declares numpy<2 but works with numpy 2 (only harmonizationLearn is used),
 # and does not declare its own dependencies, so nibabel and neuroCombat are listed here.
 # pandas<3: pandas 3 breaks src.cv.make_holdout.
-numpy
-pandas<3
-scipy
-scikit-learn
-lightgbm
-xgboost
-catboost
-imbalanced-learn
-optuna
-pyriemann
-neuroHarmonize
-nibabel
-neuroCombat
-bctpy
-boruta
-networkx
-statsmodels
-joblib
-threadpoolctl
-pyarrow
-shap
-matplotlib
-seaborn
-openpyxl
-jupyter
-nbformat
-nbconvert
-ipykernel
-pytest
+numpy==2.5.5
+pandas==2.3.3
+scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+xgboost==3.4.1
+catboost==1.2.10
+imbalanced-learn==0.14.2
+optuna==5.1.0
+pyriemann==0.12
+neuroHarmonize==2.4.5
+nibabel==5.5.0
+neuroCombat==0.2.12
+bctpy==0.6.1
+boruta==0.4.3
+networkx==3.7
+statsmodels==0.15.0
+joblib==1.6.0
+threadpoolctl==3.8.0
+pyarrow==26.0.1
+shap==0.54.1
+matplotlib==3.11.2
+seaborn==0.13.2
+openpyxl==3.1.5
+jupyter==1.1.1
+nbformat==5.11.1
+nbconvert==7.17.2
+ipykernel==7.4.0
+pytest==9.2.0
