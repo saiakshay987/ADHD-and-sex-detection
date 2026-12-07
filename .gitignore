@@ -239,3 +239,7 @@ outputs/*.pkl
 
 # Cached STATELESS features (rebuild with: python -m src.build_features)
 data/processed/
+
+# run_all.ipynb: executed copy and the scratch outputs of a run (outputs/table1.csv and outputs/run_log.txt are kept)
+run_all_executed.ipynb
+outputs/run_all/

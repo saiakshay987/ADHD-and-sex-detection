@@ -1,0 +1,217 @@
+"""[A] Small helpers of run_all.ipynb: environment report, re-running the main Table 1 rows into a scratch folder,
+the held-out Table 2 from a predictions frame, the equality checks against the saved results, and the run log.
+
+Nothing here changes the frozen model, results/FINAL_CONFIG.json, the thresholds, the folds or the held-out lock: every
+output goes to the folder the caller passes (outputs/run_all/ in the notebook), and ``redirect_rows`` points the row
+writer of ``src.results`` away from results/rows for the duration of a re-run.
+"""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import importlib
+import json
+import platform
+import runpy
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from src import results
+from src.config import ROOT_DIR
+
+PACKAGES = ["numpy", "pandas", "scipy", "scikit-learn", "lightgbm", "xgboost", "catboost", "pyriemann",
+            "neuroHarmonize", "joblib", "threadpoolctl", "pyarrow", "matplotlib", "openpyxl", "nbconvert", "ipykernel"]
+KEY_PACKAGES = ["numpy", "pandas", "scipy", "scikit-learn", "lightgbm", "pyriemann"]
+
+#: Rows that RERUN_TABLE1 = True recomputes (everything else in Table 1 is loaded from results/rows/).
+RERUN_IDS = ["E02-allpos", "E17-lr-median", "E17-lgbm-native", "FINAL"]
+#: FINAL was frozen by B on Windows with scikit-learn 1.7.2; ExtraTrees (the ADHD model) gives slightly different trees on
+#: this Linux / scikit-learn 1.9.1 machine, which moves the ADHD F1 of a fold by at most 0.008 and the mean project score by
+#: about 0.001 (results/A_phase2_summary.md). The Sex side is identical. The re-run FINAL row is accepted inside this band.
+PLATFORM_TOLERANCE = {"FINAL": 0.002}
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# environment
+# ------------------------------------------------------------------------------------------------------------------
+def package_versions(names=PACKAGES) -> dict[str, str]:
+    from importlib import metadata
+    out = {}
+    for n in names:
+        try:
+            out[n] = metadata.version(n)
+        except metadata.PackageNotFoundError:
+            out[n] = "not installed"
+    return out
+
+
+def environment_report() -> dict:
+    return {"python": platform.python_version(), "platform": platform.platform(), "cpu_count": __import__("os").cpu_count(),
+            "packages": package_versions()}
+
+
+def git(*args) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT_DIR, capture_output=True, text=True).stdout.strip()
+
+
+def git_commit() -> str:
+    """Short HEAD hash, '+dirty' when tracked files outside outputs/ differ from HEAD."""
+    dirty = git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)outputs")
+    return git("rev-parse", "--short=10", "HEAD") + ("+dirty" if dirty else "")
+
+
+def short_hash(path, n: int = 12) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:n]
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Table 1: re-run the main rows into a scratch folder
+# ------------------------------------------------------------------------------------------------------------------
+@contextlib.contextmanager
+def redirect_rows(rows_dir, oof_dir):
+    """Point src.results (row_path / oof_path, used by save_row, save_oof, load_rows, load_oof) at other folders."""
+    old = results.ROWS_DIR, results.OOF_DIR
+    results.ROWS_DIR, results.OOF_DIR = Path(rows_dir), Path(oof_dir)
+    Path(rows_dir).mkdir(parents=True, exist_ok=True)
+    Path(oof_dir).mkdir(parents=True, exist_ok=True)
+    try:
+        yield
+    finally:
+        results.ROWS_DIR, results.OOF_DIR = old
+
+
+def rerun_main_rows(run_dir, ids=RERUN_IDS) -> pd.DataFrame:
+    """Recompute the rows ``ids`` with the experiment code that produced them (same folds, same code path) and save
+    them under ``run_dir`` (rows_rerun/, oof_rerun/); results/rows is not touched. Returns saved vs rerun means."""
+    run_dir = Path(run_dir)
+    rerun_rows, rerun_oof = run_dir / "rows_rerun", run_dir / "oof_rerun"
+    for d in (rerun_rows, rerun_oof):
+        shutil.rmtree(d, ignore_errors=True)
+    from experiments.A.common import SETTINGS, meta_row
+    ids = list(ids)
+    t0 = time.time()
+    with redirect_rows(rerun_rows, rerun_oof):
+        if "E02-allpos" in ids:
+            runpy.run_module("experiments.A.E02_allpos", run_name="__main__")
+        e17 = importlib.import_module("experiments.A.E17_missing_values")
+        for exp_id, name, model, impute, what in e17.ROWS:          # the family defaults of Phase 1
+            if exp_id in ids:
+                meta_row(exp_id, f"{name}, metadata, {what}; {SETTINGS}", model=model, impute=impute)
+        if "FINAL" in ids:
+            from src import ensemble
+            ensemble.run_final("FINAL", save=True)
+    saved = {r["exp_id"]: r for r in results.load_rows(ids)}
+    fresh = {r["exp_id"]: r for r in _load_rows_from(rerun_rows, ids)}
+    rows = [{"exp_id": i, "saved_score": saved[i]["mean"]["score"], "rerun_score": fresh[i]["mean"]["score"],
+             "diff": fresh[i]["mean"]["score"] - saved[i]["mean"]["score"],
+             "sex_f1_equal_3_decimals": round(saved[i]["mean"]["f1_sex"], 3) == round(fresh[i]["mean"]["f1_sex"], 3),
+             "tolerance": PLATFORM_TOLERANCE.get(i, 0.0),
+             "ok": (round(saved[i]["mean"]["score"], 3) == round(fresh[i]["mean"]["score"], 3)
+                    if i not in PLATFORM_TOLERANCE else
+                    abs(fresh[i]["mean"]["score"] - saved[i]["mean"]["score"]) <= PLATFORM_TOLERANCE[i]
+                    and round(saved[i]["mean"]["f1_sex"], 3) == round(fresh[i]["mean"]["f1_sex"], 3))} for i in ids]
+    print(f"re-ran {ids} in {time.time() - t0:.0f} s")
+    return pd.DataFrame(rows)
+
+
+def _load_rows_from(rows_dir, ids):
+    with redirect_rows(rows_dir, Path(rows_dir).parent / "oof_rerun"):
+        return results.load_rows(ids)
+
+
+def table1_rows_dir(run_dir, rerun: bool) -> Path:
+    """Folder Table 1 is built from: results/rows, or (rerun) a copy of it with the re-run rows swapped in."""
+    if not rerun:
+        return Path(results.ROWS_DIR)
+    d = Path(run_dir) / "rows_table1"
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(results.ROWS_DIR, d)
+    for p in (Path(run_dir) / "rows_rerun").glob("*.json"):
+        shutil.copy(p, d / p.name)
+    return d
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# held-out Table 2 (same metric code as experiments/A/P2C_02_metrics.py)
+# ------------------------------------------------------------------------------------------------------------------
+def table2_from_predictions(df: pd.DataFrame, thresholds: dict, n_boot: int = 1000, seed: int = 42) -> pd.DataFrame:
+    """Table 2 from a held-out predictions frame (columns y_adhd, y_sex, p_adhd, p_sex, pred_adhd, pred_sex).
+
+    Same calls as P2C_02_metrics.py: ``score_components`` on the saved hard predictions, ``analysis.bootstrap_ci``
+    (1000 resamples, seed 42), the cross-validated FINAL and E02-allpos rows from results/rows. The hard predictions
+    are first checked against the frozen thresholds."""
+    from src.analysis import bootstrap_ci
+    from src.metrics import score_components
+    ya, ys, pa, ps = (df[c].to_numpy(dtype=int) for c in ("y_adhd", "y_sex", "pred_adhd", "pred_sex"))
+    assert ((df["p_adhd"] >= thresholds["fit_final_t_adhd"]).astype(int) == pa).all(), "ADHD predictions != frozen threshold"
+    assert ((df["p_sex"] >= thresholds["fit_final_t_sex"]).astype(int) == ps).all(), "Sex predictions != frozen threshold"
+    model = score_components(ya, ys, pa, ps)
+    base = score_components(ya, ys, np.ones_like(ya), np.ones_like(ys))
+    ci = bootstrap_ci(ya, ys, pa, ps, n=n_boot, seed=seed)
+    cv, allpos = results.load_rows(["FINAL"])[0], results.load_rows(["E02-allpos"])[0]
+    rows = [
+        {"row": "FINAL, held-out (243 children, scored once)", "project_score": model["score"], "ci95_lo": ci["score"]["lo"],
+         "ci95_hi": ci["score"]["hi"], "f1_adhd": model["f1_adhd"], "f1_sex": model["f1_sex"], "n": len(df)},
+        {"row": "FINAL, cross-validated (970 train-dev children, 5 folds, mean ± SD)", "project_score": cv["mean"]["score"],
+         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": cv["mean"]["f1_adhd"], "f1_sex": cv["mean"]["f1_sex"], "n": 970,
+         "sd_project_score": cv["sd"]["score"], "sd_f1_adhd": cv["sd"]["f1_adhd"], "sd_f1_sex": cv["sd"]["f1_sex"]},
+        {"row": "All-positive baseline, held-out (every child ADHD and female)", "project_score": base["score"],
+         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": base["f1_adhd"], "f1_sex": base["f1_sex"], "n": len(df)},
+        {"row": "All-positive baseline, cross-validated (E02-allpos)", "project_score": allpos["mean"]["score"],
+         "ci95_lo": np.nan, "ci95_hi": np.nan, "f1_adhd": allpos["mean"]["f1_adhd"], "f1_sex": allpos["mean"]["f1_sex"], "n": 970,
+         "sd_project_score": allpos["sd"]["score"], "sd_f1_adhd": allpos["sd"]["f1_adhd"], "sd_f1_sex": allpos["sd"]["f1_sex"]}]
+    return pd.DataFrame(rows)
+
+
+def compare_table2(new: pd.DataFrame, saved_path, decimals: int = 3) -> dict:
+    """Equality of the numeric columns of two Table 2 frames to ``decimals`` decimals."""
+    old = pd.read_csv(saved_path)
+    assert list(old["row"]) == list(new["row"]), "Table 2 rows differ"
+    num = [c for c in old.columns if c != "row"]
+    diffs = {}
+    for c in num:
+        a = old[c].to_numpy(dtype=float)
+        b = new[c].to_numpy(dtype=float) if c in new else np.full(len(old), np.nan)
+        same_nan = np.isnan(a) == np.isnan(b)
+        eq = same_nan & (np.isnan(a) | (np.round(a, decimals) == np.round(b, decimals)))
+        diffs[c] = bool(eq.all())
+    return {"equal_to_3_decimals": all(diffs.values()), "per_column": diffs,
+            "max_abs_diff": float(np.nanmax(np.abs(old[num].to_numpy(float) - new.reindex(columns=num).to_numpy(float))))}
+
+
+def compare_submissions(new: pd.DataFrame, other_path) -> dict:
+    """Row-by-row comparison (matched on participant_id) of a submission with another submission file, which is only read."""
+    other = pd.read_csv(other_path)
+    other["participant_id"] = other["participant_id"].astype(str)
+    a, b = new.assign(participant_id=new["participant_id"].astype(str)).set_index("participant_id"), other.set_index("participant_id")
+    assert set(a.index) == set(b.index), "the two submissions hold different children"
+    b = b.loc[a.index]
+    d_adhd, d_sex = a["ADHD_Outcome"] != b["ADHD_Outcome"], a["Sex_F"] != b["Sex_F"]
+    return {"n": len(a), "same_order": list(new["participant_id"].astype(str)) == list(other["participant_id"]),
+            "adhd_differs": int(d_adhd.sum()), "sex_differs": int(d_sex.sum()),
+            "either_differs": int((d_adhd | d_sex).sum()), "both_differ": int((d_adhd & d_sex).sum()),
+            "differing_ids_adhd": list(a.index[d_adhd]), "differing_ids_sex": list(a.index[d_sex])}
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# run log
+# ------------------------------------------------------------------------------------------------------------------
+def log_line(wall_seconds: float, heldout_score: float, table1_path, submission_path, seed: int) -> str:
+    v = package_versions(KEY_PACKAGES)
+    return " | ".join([
+        time.strftime("%Y-%m-%d %H:%M:%S %z"), f"commit={git_commit()}", f"python={platform.python_version()}",
+        "pkgs=" + ",".join(f"{k}={v[k]}" for k in KEY_PACKAGES), f"seed={seed}", f"wall_s={wall_seconds:.0f}",
+        f"heldout_score={heldout_score:.3f}", f"table1_sha256_12={short_hash(table1_path)}",
+        f"submission_sha256_12={short_hash(submission_path)}"])
+
+
+def append_run_log(path, line: str) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        f.write(line + "\n")
