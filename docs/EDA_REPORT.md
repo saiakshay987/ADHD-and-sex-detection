@@ -74,6 +74,8 @@ Rules are listed in `src/data.py::IMPOSSIBLE_RULES` and `VALID_CODES`.
 
 Point-biserial r for numeric features, Cramér's V for categorical ones, including the stateless engineered features (D2–D4). Figure: `06_feature_label_association.png`.
 
+The raw-metadata Pearson correlation heatmap (nominal fields one-hot encoded) is `outputs/figures/eda/06b_metadata_target_correlations.png`. Among raw metadata features, ADHD correlates most with SDQ hyperactivity (r = 0.56) and externalizing (r = 0.51); the largest absolute correlation with sex is hyperactivity (r = −0.16). These are associations, not causal feature contributions.
+
 - **ADHD:** SDQ hyperactivity r = 0.56, hyperactivity × age 0.51, SDQ externalizing 0.51, externalizing / (APQ involvement + positive parenting) 0.49, SDQ total difficulties 0.47, externalizing / (APQ ID + PM) 0.46, hyperactivity / age 0.46, SDQ impact 0.40, then the other SDQ scales (0.19–0.29). The site-related columns also rank: scan location V = 0.17 and enrol year r = 0.16.
 - **Sex_F:** every association is weak. The strongest are externalizing − internalizing r = −0.17, hyperactivity −0.16, hyperactivity share −0.16 (girls are rated less hyperactive), prosocial +0.12 and colour vision +0.12 (colour-vision deficiency is X-linked and rarer in girls). The metadata alone will not predict sex well; the connectome must carry it.
 
